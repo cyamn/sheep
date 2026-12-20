@@ -355,7 +355,7 @@
   </div>
 
   <!-- ================= PASS THE DEVICE OVERLAY (Local Only) ================= -->
-  <div id="passOverlay" class="hidden fixed inset-0 z-50 bg-[#1e1108]/88 backdrop-blur-md flex items-center justify-center p-4">
+  <div id="passOverlay" class="hidden fixed inset-0 z-50 bg-[#1e1108] flex items-center justify-center p-4">
     <div class="glass-cream border-4 border-[#d49a5a] rounded-3xl max-w-md w-full p-8 text-center shadow-2xl">
       <div class="text-5xl mb-2">🙈🐑</div>
       <h2 class="font-display text-3xl font-bold text-[#4a2e1b] mb-1">Pass the Device</h2>
@@ -1249,6 +1249,7 @@
       }
       addLog(`Started ${state.gameMode.replace('_', ' ')} with ${state.players.length} players!`);
       enterGameUI();
+      showTurnBanner(state.players[0]);
       runProductionPhase(state.players[0]);
       syncStateToClients({ kind: 'harvest', playerId: 0 });
       setTimeout(runBotTurnIfNeeded, 700);
@@ -1478,6 +1479,7 @@
       spawnWoolBurst(p.id, Math.min(10, Math.max(3, Math.ceil(added / 2))));
       spawn3DFloatingText(p.id, `+${added} 🧶`, '#fde047');
       playSound('wool');
+      renderHUD();
     }
 
     function triggerWeatherEvent() {
