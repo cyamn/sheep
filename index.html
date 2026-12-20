@@ -979,6 +979,7 @@
     }
 
     function focusCameraOnActive(forceOverview = false) {
+      if (camState.cinematicPlayerId !== null && performance.now() < camState.cinematicUntil) return;
       if (forceOverview || state.overviewMode || !state.inGame) {
         camState.targetPos.set(0, 0, 0);
         camState.targetRadius = state.players.length <= 2 ? 25 : 31;
@@ -999,8 +1000,8 @@
       camState.cinematicPlayerId = playerId;
       camState.cinematicUntil = performance.now() + durationMs;
       camState.targetPos.set(pm.group.position.x, 0.8, pm.group.position.z);
-      camState.targetRadius = 13;
-      camState.targetPhi = 0.75;
+      camState.targetRadius = 11;
+      camState.targetPhi = 0.72;
     }
 
     function screenShake(intensity = 0.4, durationMs = 400) {
@@ -1041,10 +1042,12 @@
         focusCameraOnActive();
       }
       if (!state.inGame) camState.targetTheta += dt * 0.14;
-      camState.theta += (camState.targetTheta - camState.theta) * 0.06;
-      camState.phi += (camState.targetPhi - camState.phi) * 0.06;
-      camState.radius += (camState.targetRadius - camState.radius) * 0.06;
-      camState.currentTarget.lerp(camState.targetPos, 0.07);
+      const lerpSpeed = camState.cinematicPlayerId !== null ? 0.15 : 0.06;
+      const targetLerp = camState.cinematicPlayerId !== null ? 0.18 : 0.07;
+      camState.theta += (camState.targetTheta - camState.theta) * lerpSpeed;
+      camState.phi += (camState.targetPhi - camState.phi) * lerpSpeed;
+      camState.radius += (camState.targetRadius - camState.radius) * lerpSpeed;
+      camState.currentTarget.lerp(camState.targetPos, targetLerp);
       let shakeX = 0, shakeY = 0, shakeZ = 0;
       if (camState.shake > 0) {
         shakeX = (Math.random() - 0.5) * camState.shake;
