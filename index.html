@@ -121,6 +121,17 @@
       100% { opacity: 0; }
     }
     .screen-flash { animation: screenFlash 0.5s ease forwards; }
+    body::before { content:''; position:fixed; inset:0; z-index:1; pointer-events:none;
+      background: radial-gradient(ellipse at center, transparent 55%, rgba(30,15,5,.45) 100%); }
+    #setupScreen { background: radial-gradient(ellipse at top, rgba(255,214,140,.25), rgba(34,18,8,.55)); }
+    .glass-cream { background: linear-gradient(180deg, #fff9ec, #f6e6c4); border-radius: 22px; }
+    .card-art { width: 62px; height: 62px; margin: 6px 0 4px; border-radius: 50%; display:flex; align-items:center; justify-content:center;
+      font-size: 34px; background: radial-gradient(circle at 35% 30%, #fff, rgba(255,255,255,.35)); border: 2px solid rgba(0,0,0,.15);
+      box-shadow: inset 0 -4px 8px rgba(0,0,0,.12), 0 2px 4px rgba(0,0,0,.18); }
+    .game-card { background-color:#fff8e6; position:relative; }
+    .game-card::after { content:''; position:absolute; inset:4px; border:1px dashed rgba(0,0,0,.18); border-radius:12px; pointer-events:none; }
+    .btn-wood { border-radius: 14px; font-family:'Fredoka',sans-serif; }
+    h1.font-display { text-shadow: 0 2px 0 #f0c98a, 0 4px 8px rgba(0,0,0,.2); letter-spacing:.5px; }
   </style>
 </head>
 <body>
@@ -316,7 +327,7 @@
           <span class="font-display font-bold text-[#4a2e1b] text-xs sm:text-sm">🃏 <span id="activeHandTitle">Hand</span> <span class="text-[10px] font-bold text-emerald-700">(+1/turn)</span></span>
           <span id="handCountBadge" class="text-[11px] font-bold text-[#8a6037]">0/6 cards</span>
         </div>
-        <div id="handContainer" class="flex items-end justify-center gap-1.5 overflow-x-auto overflow-y-visible pt-4 pb-1 px-2 min-h-[120px] slim-scroll"></div>
+        <div id="handContainer" class="flex items-end justify-center gap-1.5 overflow-x-auto overflow-y-visible pt-4 pb-1 px-2 min-h-[180px] slim-scroll"></div>
       </div>
 
       <!-- End Turn -->
@@ -403,6 +414,8 @@
       merino: { id: 'merino', name: 'White Merino', icon: '🐑', wool: 1, cap: 0, stealable: true, costBonus: 0, desc: '+1 wool/round' },
       golden: { id: 'golden', name: 'Golden Fleece', icon: '✨🐑', wool: 2, cap: 0, stealable: true, costBonus: 6, desc: '+2 wool/round' },
       cloud:  { id: 'cloud',  name: 'Fluffy Cloud', icon: '☁️🐑', wool: 1, cap: 1, stealable: true, costBonus: 3, desc: '+1 wool/round, +1 silo cap' },
+      rainbow: { id: 'rainbow', name: 'Rainbow Fleece', icon: '🌈🐑', wool: 3, cap: 0, stealable: true, costBonus: 12, desc: '+3 wool/round (rare!)' },
+      shadow: { id: 'shadow', name: 'Black Sheep', icon: '🖤🐑', wool: 1, cap: 2, stealable: true, costBonus: 5, desc: '+1 wool/round, +2 silo cap' },
       ram:    { id: 'ram',    name: 'Midnight Ram', icon: '🐏', wool: 1, cap: 0, stealable: false, costBonus: 4, desc: '+1 wool/round, theft-proof!' },
     };
 
@@ -418,6 +431,7 @@
       { id: 'stampede', name: 'Stampede', icon: '💨', desc: 'Fewest sheep player gains +1 random sheep!', sky: 0x3f2e1e },
       { id: 'tax_collector', name: 'Tax Collector', icon: '⚖️', desc: 'Richest pays 3 wool (blocked by Stone Wall).', sky: 0x2f2521 },
       { id: 'moat_freeze', name: 'Moat Freeze', icon: '❄️', desc: 'Graben moats freeze solid for 1 round!', sky: 0x1f3140 },
+      { id: 'rainbow_sky', name: 'Double Rainbow', icon: '🌈', desc: 'Everyone gains +2 wool and a bonus card!', sky: 0x5a4a6a },
       { id: 'festival', name: 'Festival of Wool', icon: '🎉', desc: 'Everyone gains +3 wool!', sky: 0x52341c },
     ];
 
@@ -437,6 +451,10 @@
       { id: 'golden_elixir', name: 'Golden Elixir', category: 'Economy', icon: '🧪', bg: 'from-yellow-100 to-amber-300 border-amber-600 text-amber-950', badge: 'bg-amber-600 text-white', desc: 'Turn 1 White Merino into Golden Fleece!', targeted: false },
       { id: 'wool_grenade', name: 'Wool Grenade', category: 'Raid', icon: '💣', bg: 'from-rose-100 to-orange-200 border-rose-600 text-rose-950', badge: 'bg-rose-600 text-white', desc: 'Splash: steal 2 wool from every rival!', targeted: false },
       { id: 'emergency_repair', name: 'Emergency Repair', category: 'Defense', icon: '🔧', bg: 'from-teal-100 to-emerald-200 border-teal-600 text-teal-950', badge: 'bg-teal-600 text-white', desc: 'Restore Fence, +1 Wall, reset Turret.', targeted: false },
+      { id: 'lucky_clover', name: 'Lucky Clover', category: 'Utility', icon: '🍀', bg: 'from-green-100 to-emerald-200 border-green-600 text-green-950', badge: 'bg-green-600 text-white', desc: 'Draw 2 cards right away!', targeted: false },
+      { id: 'shearing_festival', name: 'Shearing Day', category: 'Economy', icon: '🧑‍🌾', bg: 'from-orange-100 to-yellow-200 border-orange-500 text-orange-950', badge: 'bg-orange-500 text-white', desc: 'Shear the flock: +5 wool now!', targeted: false },
+      { id: 'rainbow_dye', name: 'Rainbow Dye', category: 'Economy', icon: '🌈', bg: 'from-pink-100 to-violet-200 border-violet-500 text-violet-950', badge: 'bg-violet-500 text-white', desc: 'Turn 1 Golden Fleece into Rainbow Fleece (+3)!', targeted: false },
+      { id: 'sheepdog', name: 'Sheepdog', category: 'Defense', icon: '🐕', bg: 'from-stone-100 to-amber-200 border-amber-700 text-amber-950', badge: 'bg-amber-700 text-white', desc: 'Build a Fence (or +1 Wall) and ready your Turret.', targeted: false },
     ];
 
     /* =====================================================================
@@ -468,7 +486,7 @@
 
     function getPlayerCap(p) {
       const siloCap = p.silos.reduce((sum, lvl) => sum + (SILO_CAP[lvl] || 0), 0);
-      const cloudBonus = (p.sheepList || []).filter(b => b === 'cloud').length;
+      const cloudBonus = (p.sheepList || []).reduce((n, b) => n + (SHEEP_BREEDS[b]?.cap || 0), 0);
       return siloCap + cloudBonus;
     }
     function getSheepCost(breedId = 'merino') {
@@ -477,10 +495,12 @@
     }
     function rollRandomBreed() {
       const r = Math.random();
-      if (r < 0.55) return 'merino';
-      if (r < 0.72) return 'cloud';
-      if (r < 0.88) return 'ram';
-      return 'golden';
+      if (r < 0.45) return 'merino';
+      if (r < 0.60) return 'cloud';
+      if (r < 0.72) return 'shadow';
+      if (r < 0.84) return 'ram';
+      if (r < 0.95) return 'golden';
+      return 'rainbow';
     }
     function genRoomCode() {
       const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -513,8 +533,8 @@
       let total = 0;
       const list = p.sheepList || [];
       list.forEach(b => {
-        if (b === 'golden') total += (state.weather.id === 'golden_eclipse' ? 4 : 2);
-        else total += 1;
+        if (b === 'golden' && state.weather.id === 'golden_eclipse') total += 4;
+        else total += (SHEEP_BREEDS[b]?.wool || 1);
         if (state.weather.id === 'sunny_bloom') total += 1;
       });
       if (p.doubleWoolTurns > 0) total *= 2;
@@ -645,6 +665,25 @@
     );
     trimMesh.rotation.x = Math.PI / 2; trimMesh.position.y = -0.15;
     tableGroup.add(trimMesh);
+    tableMesh.material.color.setHex(0x5f9e3a);
+    const meadowTrees = new THREE.Group();
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2 + Math.random() * 0.2, r = 21 + Math.random() * 1.5;
+      const tree = new THREE.Group(), h = 1.6 + Math.random() * 1.4;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, h * 0.5, 6), new THREE.MeshStandardMaterial({ color: 0x6b4423 }));
+      trunk.position.y = h * 0.25; trunk.castShadow = true; tree.add(trunk);
+      [0, 1, 2].forEach(k => {
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(1.1 - k * 0.25, h * 0.6, 7), new THREE.MeshStandardMaterial({ color: i % 4 === 0 ? 0xe8956a : 0x2f8a4a, roughness: 0.9 }));
+        cone.position.y = h * 0.55 + k * h * 0.3; cone.castShadow = true; tree.add(cone);
+      });
+      tree.position.set(Math.cos(a) * r, 0, Math.sin(a) * r); meadowTrees.add(tree);
+    }
+    for (let i = 0; i < 10; i++) {
+      const a = Math.random() * Math.PI * 2, r = 6 + Math.random() * 3;
+      const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.3 + Math.random() * 0.3, 0), new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.95 }));
+      rock.position.set(Math.cos(a) * r, 0.15, Math.sin(a) * r); rock.rotation.set(Math.random() * 3, Math.random() * 3, 0); meadowTrees.add(rock);
+    }
+    tableGroup.add(meadowTrees);
     scene.add(tableGroup);
 
     // Drifting low-poly clouds around the golden-hour tabletop
@@ -686,7 +725,7 @@
     }
     function createCuteSheep(breed = 'merino') {
       const g = new THREE.Group();
-      const woolColors = { merino: 0xfffcf2, golden: 0xffd166, cloud: 0xe6f7ff, ram: 0x3b3330 };
+      const woolColors = { merino: 0xfffcf2, golden: 0xffd166, cloud: 0xe6f7ff, ram: 0x3b3330, rainbow: 0xf9a8d4, shadow: 0x2a2630 };
       const woolMat = new THREE.MeshStandardMaterial({
         color: woolColors[breed] || 0xfffcf2,
         roughness: breed === 'golden' ? 0.35 : 0.9,
@@ -710,6 +749,23 @@
       [[-0.18,0.18],[0.18,0.18],[-0.18,-0.18],[0.18,-0.18]].forEach(([lx,lz]) => {
         const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.045,0.34,6), darkMat);
         leg.position.set(lx,0.17,lz); leg.castShadow = true; g.add(leg);
+      });
+      const skin = new THREE.MeshStandardMaterial({ color: breed === 'ram' || breed === 'shadow' ? 0x6b5a50 : 0xf2c9a8, roughness: 0.8 });
+      [-1, 1].forEach(side => {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), skin);
+        ear.scale.set(1.5, 0.6, 0.9); ear.position.set(side * 0.27, 0.62, 0.42); ear.rotation.z = side * -0.5; g.add(ear);
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+        eye.position.set(side * 0.1, 0.64, 0.6); g.add(eye);
+        const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 6), new THREE.MeshBasicMaterial({ color: 0x111111 }));
+        pupil.position.set(side * 0.1, 0.64, 0.636); g.add(pupil);
+      });
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshStandardMaterial({ color: 0xe58f8f }));
+      nose.position.set(0, 0.52, 0.64); g.add(nose);
+      const tail = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), woolMat);
+      tail.position.set(0, 0.55, -0.46); g.add(tail);
+      if (breed === 'rainbow') [0xff6b6b, 0xffd166, 0x6bcB77, 0x4d96ff].forEach((c, i) => {
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), new THREE.MeshStandardMaterial({ color: c }));
+        dot.position.set(-0.3 + i * 0.2, 0.9, (i % 2) * 0.12 - 0.05); g.add(dot);
       });
       g.userData = { breed, baseX: (Math.random()-0.5)*3.4 - 1.2, baseZ: (Math.random()-0.5)*3.0 + 1.0, phase: Math.random()*Math.PI*2, speed: 0.6+Math.random()*0.5 };
       g.position.set(g.userData.baseX, 0.86, g.userData.baseZ);
@@ -1546,6 +1602,24 @@
         p.fenceHits = 1; p.wallHits = Math.min(2, p.wallHits + 1); p.turretCooldown = 0;
         addLog(`${p.name} used Emergency Repair!`);
         return { kind: 'upgrade', playerId: p.id, label: 'Repaired!' };
+      } else if (card.id === 'lucky_clover') {
+        for (let k = 0; k < 2; k++) if (p.hand.length < MAX_HAND_SIZE) p.hand.push(drawRandomCard());
+        addLog(`${p.name} found a Lucky Clover (+2 cards)!`);
+        return { kind: 'upgrade', playerId: p.id, label: '+2 Cards!' };
+      } else if (card.id === 'shearing_festival') {
+        p.wool = Math.min(getPlayerCap(p), p.wool + 5);
+        addLog(`${p.name} held a Shearing Day (+5 wool)!`);
+        return { kind: 'harvest', playerId: p.id, label: '+5 Wool' };
+      } else if (card.id === 'rainbow_dye') {
+        const gi = p.sheepList.indexOf('golden');
+        if (gi !== -1) { p.sheepList[gi] = 'rainbow'; addLog(`${p.name} dyed a Golden Fleece rainbow! 🌈`); }
+        else addLog(`${p.name} used Rainbow Dye (no Golden Fleece).`);
+        return { kind: 'harvest', playerId: p.id, label: 'Rainbow!' };
+      } else if (card.id === 'sheepdog') {
+        if (p.fenceHits === 0) p.fenceHits = 1; else p.wallHits = Math.min(2, p.wallHits + 1);
+        p.turretCooldown = 0;
+        addLog(`${p.name}'s Sheepdog is on patrol! 🐕`);
+        return { kind: 'upgrade', playerId: p.id, label: 'Woof!' };
       } else if (card.id === 'wool_grenade') {
         state.players.forEach(r => {
           if (r.id === p.id || r.eliminated) return;
@@ -1673,6 +1747,9 @@
           alive[0].wool = Math.max(0, alive[0].wool - 3);
           addLog(`⚖️ ${alive[0].name} paid 3 wool in taxes.`);
         }
+      } else if (ev.id === 'rainbow_sky') {
+        state.players.forEach(p => { if (p.eliminated) return; p.wool = Math.min(getPlayerCap(p), p.wool + 2); if (p.hand.length < MAX_HAND_SIZE) p.hand.push(drawRandomCard()); });
+        launchConfetti();
       } else if (ev.id === 'festival') {
         state.players.forEach(p => { if (!p.eliminated) p.wool = Math.min(getPlayerCap(p), p.wool + 3); });
         launchConfetti();
@@ -1791,7 +1868,7 @@
         const plCap = getPlayerCap(pl);
         const pct = plCap ? Math.min(100, Math.round((pl.wool / plCap) * 100)) : 0;
         const pips = pl.silos.map(l => `<span class="inline-block w-3 h-3 rounded-sm text-[8px] leading-3 text-center font-bold ${l===0?'bg-stone-300 text-stone-500':(l>=4?'bg-amber-400 text-amber-950':'bg-emerald-600 text-white')}">${l||'·'}</span>`).join('');
-        const counts = { merino: 0, golden: 0, cloud: 0, ram: 0 };
+        const counts = { merino: 0, golden: 0, cloud: 0, ram: 0, rainbow: 0, shadow: 0 };
         (pl.sheepList || []).forEach(b => counts[b] = (counts[b] || 0) + 1);
         return `
           <div class="glass-cream rounded-2xl p-2 ${idx === state.currentPlayerIndex ? 'ring-2 ring-amber-400' : 'opacity-90'} ${pl.eliminated ? 'grayscale opacity-50' : ''}">
@@ -1804,7 +1881,7 @@
             </div>
             <div class="flex justify-between text-[10px] font-extrabold text-[#4a2e1b]">
               <span>🧶 ${pl.wool}/${plCap}</span>
-              <span>🐑${counts.merino} ✨${counts.golden} ☁️${counts.cloud} 🐏${counts.ram}</span>
+              <span>🐑${counts.merino} ✨${counts.golden} ☁️${counts.cloud} 🐏${counts.ram} 🌈${counts.rainbow} 🖤${counts.shadow}</span>
             </div>
             <div class="flex gap-1 mt-0.5 text-[10px] font-bold text-[#6b4423]">
               ${pl.fenceHits>0?'<span>🪵</span>':''}
@@ -1819,19 +1896,20 @@
       const viewPlayer = state.mode === 'local' ? p : (state.players[myPlayerId] || p);
       const handBox = document.getElementById('handContainer');
       if (!viewPlayer.hand.length) {
-        handBox.innerHTML = `<div class="text-xs font-bold text-[#9c7853] italic py-4">No cards — draw one in the shop!</div>`;
+        handBox.innerHTML = `<div class="text-xs font-bold text-[#9c7853] italic py-4">No cards yet — you draw one each turn!</div>`;
         return;
       }
       handBox.innerHTML = '';
       const mid = (viewPlayer.hand.length - 1) / 2;
       viewPlayer.hand.forEach((card, i) => {
         const btn = document.createElement('button');
-        btn.className = `game-card shrink-0 w-[122px] h-[110px] rounded-2xl border-2 bg-gradient-to-br p-2 text-left flex flex-col justify-between shadow-lg ${card.bg} ${!isMyTurn?'opacity-65 cursor-not-allowed':''}`;
+        btn.className = `game-card shrink-0 w-[128px] h-[168px] rounded-2xl border-[3px] bg-gradient-to-br p-2 text-left flex flex-col items-center shadow-lg ${card.bg} ${!isMyTurn?'opacity-65 cursor-not-allowed':''}`;
         btn.style.transform = `rotate(${(i-mid)*4}deg) translateY(${Math.abs(i-mid)*3}px)`;
         btn.innerHTML = `
-          <div><div class="flex items-center justify-between"><span class="text-lg">${card.icon}</span><span class="text-[8px] font-extrabold uppercase px-1.5 py-0.5 rounded-full ${card.badge}">${card.category}</span></div>
-          <div class="font-display font-bold text-[11px] leading-tight mt-0.5">${card.name}</div></div>
-          <div class="text-[9px] font-bold leading-snug opacity-90">${card.desc}</div>`;
+          <span class="text-[8px] font-extrabold uppercase px-2 py-0.5 rounded-full self-stretch text-center ${card.badge}">${card.category}</span>
+          <div class="card-art">${card.icon}</div>
+          <div class="font-display font-bold text-[12px] leading-tight text-center">${card.name}</div>
+          <div class="text-[9px] font-bold leading-snug text-center opacity-90 mt-0.5">${card.desc}</div>`;
         btn.addEventListener('click', () => {
           if (!isMyTurn) return;
           if (card.targeted) { state.pendingCardIndex = i; openTargetModal(card); }
@@ -1921,7 +1999,7 @@
         const btn = document.createElement('button');
         btn.className = 'w-full p-2.5 rounded-2xl border-2 font-bold flex items-center justify-between transition hover:scale-[1.02]';
         btn.style.borderColor = t.color.hex; btn.style.backgroundColor = t.color.light;
-        btn.innerHTML = `<span>${t.name}</span><span class="text-xs bg-white/80 px-2 py-0.5 rounded-full">🐑 ${t.sheep} · 🧶 ${t.wool} · 🛡️ ${t.fenceHits}${t.hasWatchdog?' 🐕':''}</span>`;
+        btn.innerHTML = `<span>${t.name}</span><span class="text-xs bg-white/80 px-2 py-0.5 rounded-full">🐑 ${t.sheep} · 🧶 ${t.wool} · 🛡️ ${t.fenceHits}</span>`;
         btn.addEventListener('mouseenter', () => state.highlightedPlotId = t.id);
         btn.addEventListener('mouseleave', () => state.highlightedPlotId = null);
         btn.addEventListener('click', () => {
