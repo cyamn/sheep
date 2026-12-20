@@ -978,6 +978,69 @@
       }
     }
 
+    const projectiles = [];
+
+    function spawnProjectile(fromPlayerId, toPlayerId, type = 'wool') {
+      const fromPm = plotMeshes[fromPlayerId];
+      const toPm = plotMeshes[toPlayerId];
+      if (!fromPm || !toPm) return;
+      const from = fromPm.group.position;
+      const to = toPm.group.position;
+      let mesh;
+      if (type === 'sheep') {
+        mesh = createCuteSheep('merino');
+        mesh.scale.set(0.6, 0.6, 0.6);
+      } else {
+        mesh = new THREE.Mesh(
+          new THREE.SphereGeometry(0.35, 10, 10),
+          new THREE.MeshStandardMaterial({ color: 0xfffcf2, roughness: 0.9, emissive: 0xffd166, emissiveIntensity: 0.3 })
+        );
+      }
+      mesh.position.set(from.x, 2.2, from.z);
+      scene.add(mesh);
+      projectiles.push({
+        mesh, from: new THREE.Vector3(from.x, 2.2, from.z), to: new THREE.Vector3(to.x, 1.5, to.z),
+        t: 0, duration: 0.9, arcHeight: 4 + Math.random() * 2,
+      });
+    }
+
+    function spawnExplosion(playerId, colorHex = 0xff6b35) {
+      const pm = plotMeshes[playerId];
+      if (!pm) return;
+      const bp = pm.group.position;
+      for (let i = 0; i < 24; i++) {
+        const angle = (i / 24) * Math.PI * 2;
+        const speed = 3 + Math.random() * 4;
+        const spark = new THREE.Mesh(
+          new THREE.SphereGeometry(0.12 + Math.random() * 0.1, 6, 6),
+          new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? 0xffd166 : colorHex, transparent: true, opacity: 1 })
+        );
+        spark.position.set(bp.x, 1.5, bp.z);
+        scene.add(spark);
+        floatingParticles.push({
+          mesh: spark, vy: 1 + Math.random() * 2, life: 1.0,
+          tx: bp.x + Math.cos(angle) * speed * 2,
+          tz: bp.z + Math.sin(angle) * speed * 2,
+          vx: Math.cos(angle) * speed, vz: Math.sin(angle) * speed,
+        });
+      }
+      const flashSphere = new THREE.Mesh(
+        new THREE.SphereGeometry(0.5, 12, 12),
+        new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 })
+      );
+      flashSphere.position.set(bp.x, 1.5, bp.z);
+      scene.add(flashSphere);
+      floatingParticles.push({ mesh: flashSphere, vy: 0, life: 0.4, tx: bp.x, tz: bp.z, expand: true });
+    }
+
+    function pulsePlot(playerId, colorHex = 0xffd166) {
+      const pm = plotMeshes[playerId];
+      if (!pm) return;
+      pm.ring.material.color.setHex(colorHex);
+      pm.ring.material.opacity = 1;
+      setTimeout(() => { pm.ring.material.opacity = 0; }, 600);
+    }
+
     function focusCameraOnActive(forceOverview = false) {
       if (camState.cinematicPlayerId !== null && performance.now() < camState.cinematicUntil) return;
       if (forceOverview || state.overviewMode || !state.inGame) {
@@ -1090,11 +1153,38 @@
       for (let i = floatingParticles.length - 1; i >= 0; i--) {
         const fp = floatingParticles[i];
         fp.life -= dt * 0.72;
-        fp.mesh.position.y += fp.vy * dt;
-        fp.mesh.position.x += (fp.tx - fp.mesh.position.x) * dt * 1.5;
-        fp.mesh.position.z += (fp.tz - fp.mesh.position.z) * dt * 1.5;
-        fp.mesh.material.opacity = Math.max(0, fp.life);
+        if (fp.expand) {
+          fp.mesh.scale.multiplyScalar(1 + dt * 8);
+          fp.mesh.material.opacity = Math.max(0, fp.life * 2);
+        } else {
+          fp.mesh.position.y += fp.vy * dt;
+          if (fp.vx !== undefined) {
+            fp.mesh.position.x += fp.vx * dt;
+            fp.mesh.position.z += fp.vz * dt;
+            fp.vx *= 0.96; fp.vz *= 0.96;
+          } else {
+            fp.mesh.position.x += (fp.tx - fp.mesh.position.x) * dt * 1.5;
+            fp.mesh.position.z += (fp.tz - fp.mesh.position.z) * dt * 1.5;
+          }
+          fp.mesh.material.opacity = Math.max(0, fp.life);
+        }
         if (fp.life <= 0) { scene.remove(fp.mesh); floatingParticles.splice(i, 1); }
+      }
+
+      for (let i = projectiles.length - 1; i >= 0; i--) {
+        const p = projectiles[i];
+        p.t += dt / p.duration;
+        if (p.t >= 1) {
+          scene.remove(p.mesh);
+          projectiles.splice(i, 1);
+          continue;
+        }
+        const e = p.t;
+        p.mesh.position.x = p.from.x + (p.to.x - p.from.x) * e;
+        p.mesh.position.z = p.from.z + (p.to.z - p.from.z) * e;
+        p.mesh.position.y = p.from.y + (p.to.y - p.from.y) * e + Math.sin(e * Math.PI) * p.arcHeight;
+        p.mesh.rotation.y += dt * 8;
+        p.mesh.rotation.x += dt * 4;
       }
       renderer.render(scene, camera);
     }
@@ -1303,17 +1393,25 @@
     });
 
     function triggerVisualEvent(ev) {
-      if (ev.kind === 'harvest') { playSound('wool'); spawnWoolBurst(ev.playerId, 6); if (ev.label) spawn3DFloatingText(ev.playerId, ev.label, '#fde047'); cinematicFocus(ev.playerId, 1200); }
+      if (ev.kind === 'harvest') { playSound('wool'); spawnWoolBurst(ev.playerId, 6); if (ev.label) spawn3DFloatingText(ev.playerId, ev.label, '#fde047'); cinematicFocus(ev.playerId, 1200); pulsePlot(ev.playerId, 0xffd166); }
       else if (ev.kind === 'steal') {
         playSound('shovel'); spawnWoolBurst(ev.playerId, 6, 0xffd166);
         if (ev.label) spawn3DFloatingText(ev.playerId, ev.label, '#fb7185');
         cinematicFocus(ev.playerId, 2000);
         if (ev.flash) flashScreen('rgba(255,80,40,0.55)');
         screenShake(ev.shake || 0.25, 350);
+        if (ev.projectile && ev.fromPlayerId !== undefined && ev.toPlayerId !== undefined) {
+          spawnProjectile(ev.fromPlayerId, ev.toPlayerId, ev.projectile);
+        }
+        if (ev.explosion) spawnExplosion(ev.playerId);
+        if (ev.explosionAll) {
+          state.players.forEach(pl => { if (pl.id !== ev.playerId && !pl.eliminated) spawnExplosion(pl.id); });
+        }
+        pulsePlot(ev.playerId, 0xff4d4d);
       }
-      else if (ev.kind === 'turret') { playSound('turret'); spawnWoolBurst(ev.playerId, 9, 0x38bdf8); spawn3DFloatingText(ev.playerId, 'INTERCEPTED! 🗼', '#38bdf8'); cinematicFocus(ev.playerId, 1800); screenShake(0.35, 350); }
+      else if (ev.kind === 'turret') { playSound('turret'); spawnWoolBurst(ev.playerId, 9, 0x38bdf8); spawn3DFloatingText(ev.playerId, 'INTERCEPTED! 🗼', '#38bdf8'); cinematicFocus(ev.playerId, 1800); screenShake(0.35, 350); pulsePlot(ev.playerId, 0x38bdf8); }
       else if (ev.kind === 'wolf') { playSound('wolf'); showToast('🐺 Midnight Wolf prowled the pastures!', 'bg-purple-100 border-purple-600 text-purple-950'); screenShake(0.5, 500); }
-      else if (ev.kind === 'upgrade') { playSound('wood'); spawnWoolBurst(ev.playerId, 5, 0x38bdf8); if (ev.label) spawn3DFloatingText(ev.playerId, ev.label, '#86efac'); cinematicFocus(ev.playerId, 1200); }
+      else if (ev.kind === 'upgrade') { playSound('wood'); spawnWoolBurst(ev.playerId, 5, 0x38bdf8); if (ev.label) spawn3DFloatingText(ev.playerId, ev.label, '#86efac'); cinematicFocus(ev.playerId, 1200); pulsePlot(ev.playerId, 0x86efac); }
     }
 
     function dispatchIntent(action, payload = {}) {
@@ -1456,7 +1554,7 @@
           const st = Math.min(2, r.wool); r.wool -= st; p.wool = Math.min(getPlayerCap(p), p.wool + st);
         });
         addLog(`💣 ${p.name} threw a Wool Grenade at all rivals!`);
-        return { kind: 'steal', playerId: p.id, label: 'BOOM!', flash: true, shake: 0.6 };
+        return { kind: 'steal', playerId: p.id, label: 'BOOM!', flash: true, shake: 0.6, explosionAll: true };
       } else if (target && !target.eliminated) {
         if (card.id === 'turret_jam') {
           if (target.hasTurret) { target.turretCooldown = 2; addLog(`📵 ${p.name} jammed ${target.name}'s Turret (2t)!`); }
@@ -1469,7 +1567,7 @@
           const stolen = Math.min(4, target.wool);
           target.wool -= stolen; p.wool = Math.min(getPlayerCap(p), p.wool + stolen);
           addLog(`🧲 ${p.name} stole ${stolen} wool from ${target.name}!`);
-          return { kind: 'steal', playerId: p.id, label: `+${stolen} Wool` };
+          return { kind: 'steal', playerId: p.id, label: `+${stolen} Wool`, fromPlayerId: target.id, toPlayerId: p.id, projectile: 'wool' };
         } else if (card.id === 'shovel') {
           const moatFrozen = state.weather.id === 'moat_freeze';
           if (target.hasGraben && !moatFrozen && !p.moatBridgeActive) {
@@ -1486,7 +1584,7 @@
             p.moatBridgeActive = false;
             addLog(`${p.name} stole 1 ${SHEEP_BREEDS[breed].name} from ${target.name}!`);
           } else addLog(`${target.name}'s Midnight Rams resisted theft!`);
-          return { kind: 'steal', playerId: p.id, label: 'Stolen!' };
+          return { kind: 'steal', playerId: p.id, label: 'Stolen!', fromPlayerId: target.id, toPlayerId: p.id, projectile: 'sheep' };
         } else if (card.id === 'dynamite') {
           if (target.wallHits > 0) { target.wallHits -= 1; addLog(`🧨 ${p.name}'s Dynamite hit ${target.name}'s Stone Wall!`); }
           else if (target.hasGraben) { target.hasGraben = false; addLog(`🧨 ${p.name}'s Dynamite drained ${target.name}'s Graben!`); }
@@ -1495,19 +1593,21 @@
             const bi = target.silos.findIndex(l => l > 1);
             if (bi !== -1) { target.silos[bi] -= 1; addLog(`🧨 ${p.name} downgraded ${target.name}'s Silo #${bi+1}!`); }
           }
-          return { kind: 'steal', playerId: target.id, label: 'BLASTED!', flash: true, shake: 0.5 };
+          return { kind: 'steal', playerId: target.id, label: 'BLASTED!', flash: true, shake: 0.5, explosion: true };
         } else if (card.id === 'tunnel_boring') {
           if (target.wallHits > 0) { target.wallHits -= 1; addLog(`⛏️ ${p.name}'s Tunnel hit ${target.name}'s Stone Wall!`); return { kind: 'steal', playerId: target.id, label: 'WALL BLOCKED!' }; }
           const idx = target.sheepList.findIndex(b => SHEEP_BREEDS[b]?.stealable !== false);
+          let projectileType = 'wool';
           if (idx !== -1) {
             const b = target.sheepList.splice(idx, 1)[0]; target.sheep = target.sheepList.length;
             p.sheepList.push(b); p.sheep = p.sheepList.length;
             addLog(`⛏️ ${p.name} tunneled past defenses and stole 1 sheep!`);
+            projectileType = 'sheep';
           } else {
             const st = Math.min(5, target.wool); target.wool -= st; p.wool = Math.min(getPlayerCap(p), p.wool + st);
             addLog(`⛏️ ${p.name} tunneled in and stole ${st} wool!`);
           }
-          return { kind: 'steal', playerId: p.id, label: 'TUNNELLED!' };
+          return { kind: 'steal', playerId: p.id, label: 'TUNNELLED!', fromPlayerId: target.id, toPlayerId: p.id, projectile: projectileType };
         }
       }
       return null;
