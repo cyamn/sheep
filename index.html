@@ -94,6 +94,34 @@
   </style>
 </head>
 <body>
+  <div id="errorOverlay" style="display:none;position:fixed;top:0;left:0;right:0;bottom:0;z-index:9999;background:#1a0a00;color:#ff6b6b;font-family:monospace;padding:20px;overflow:auto;white-space:pre-wrap;"></div>
+  <script>
+    window.addEventListener('error', function(e) {
+      var overlay = document.getElementById('errorOverlay');
+      overlay.style.display = 'block';
+      overlay.textContent += 'ERROR: ' + e.message + '\n  at ' + (e.filename || 'unknown') + ':' + (e.lineno || '?') + '\n\n';
+    });
+    window.addEventListener('unhandledrejection', function(e) {
+      var overlay = document.getElementById('errorOverlay');
+      overlay.style.display = 'block';
+      overlay.textContent += 'PROMISE REJECTION: ' + (e.reason && e.reason.message ? e.reason.message : e.reason) + '\n\n';
+    });
+    (function() {
+      try {
+        var c = document.createElement('canvas');
+        var gl = c.getContext('webgl') || c.getContext('experimental-webgl');
+        if (!gl) {
+          var overlay = document.getElementById('errorOverlay');
+          overlay.style.display = 'block';
+          overlay.textContent = 'WebGL is not supported or disabled in this browser.\n\nPlease enable hardware acceleration or try a different browser.';
+        }
+      } catch(e) {
+        var overlay = document.getElementById('errorOverlay');
+        overlay.style.display = 'block';
+        overlay.textContent = 'WebGL check failed: ' + e.message;
+      }
+    })();
+  </script>
   <canvas id="sceneCanvas"></canvas>
   <canvas id="confettiCanvas" class="hidden"></canvas>
   <div id="floatingLabels" class="fixed inset-0 z-30 pointer-events-none overflow-hidden"></div>
