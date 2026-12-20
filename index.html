@@ -1268,6 +1268,9 @@
       if (state.mode === 'client') {
         if (state.currentPlayerIndex !== myPlayerId) { showToast('Not your turn!'); return; }
         hostConn.send({ type: 'INTENT', playerId: myPlayerId, action, payload });
+      } else if (state.mode === 'host') {
+        if (state.currentPlayerIndex !== myPlayerId) { showToast('Not your turn!'); return; }
+        handleAuthoritativeIntent(myPlayerId, action, payload);
       } else {
         handleAuthoritativeIntent(state.currentPlayerIndex, action, payload);
       }
@@ -1619,7 +1622,7 @@
     function renderHUD() {
       const p = state.players[state.currentPlayerIndex];
       if (!p) return;
-      const isMyTurn = state.mode !== 'client' || state.currentPlayerIndex === myPlayerId;
+      const isMyTurn = state.mode === 'local' || state.currentPlayerIndex === myPlayerId;
       document.getElementById('buySheepBtn').disabled = !isMyTurn || p.wool < getSheepCost('merino');
       document.getElementById('manageBarnsBtn').disabled = !isMyTurn;
       document.getElementById('buildFenceBtn').disabled = !isMyTurn || p.wool < DEFENSE_COSTS.fence || p.fenceHits >= 1;
@@ -1660,7 +1663,7 @@
           </div>`;
       }).join('');
 
-      const viewPlayer = state.mode === 'client' ? (state.players[myPlayerId] || p) : p;
+      const viewPlayer = state.mode === 'local' ? p : (state.players[myPlayerId] || p);
       const handBox = document.getElementById('handContainer');
       if (!viewPlayer.hand.length) {
         handBox.innerHTML = `<div class="text-xs font-bold text-[#9c7853] italic py-4">No cards — draw one in the shop!</div>`;
