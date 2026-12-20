@@ -2,7 +2,10 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#2f1d11" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <title>Wool &amp; Fences — 3D P2P Tabletop Card Game</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -61,11 +64,12 @@
       transition: transform 0.2s cubic-bezier(.22,.61,.36,1), box-shadow 0.2s ease;
       transform-origin: bottom center;
     }
-    .game-card:hover {
+    @media (hover: hover) { .game-card:hover {
       transform: translateY(-18px) scale(1.06) rotate(0deg) !important;
       box-shadow: 0 18px 28px rgba(0,0,0,0.4);
       z-index: 40;
-    }
+    } }
+    .game-card:active { transform: translateY(-10px) scale(1.04) !important; }
 
     @keyframes toastPop {
       0% { opacity: 0; transform: translate(-50%, 14px) scale(0.92); }
@@ -140,6 +144,42 @@
       box-shadow:0 16px 36px rgba(0,0,0,.5); animation: castIn 1.7s ease forwards; }
     @keyframes castIn { 0% { transform: translate(-50%,160px) scale(.3) rotate(-12deg); opacity:0; } 20% { transform: translate(-50%,0) scale(1.15) rotate(3deg); opacity:1; }
       30% { transform: translate(-50%,0) scale(1) rotate(0); } 80% { transform: translate(-50%,0) scale(1); opacity:1; } 100% { transform: translate(-50%,-40px) scale(.9); opacity:0; } }
+    html, body { height: 100dvh; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+    #sceneCanvas { height: 100dvh; touch-action: none; }
+    #gameHud { padding-top: max(.5rem, env(safe-area-inset-top)); padding-bottom: max(.5rem, env(safe-area-inset-bottom));
+      padding-left: max(.5rem, env(safe-area-inset-left)); padding-right: max(.5rem, env(safe-area-inset-right)); }
+    #handContainer { justify-content: safe center; -webkit-overflow-scrolling: touch; }
+    #sheepModal > div, #barnModal > div, #targetModal > div, #victoryModal > div { max-height: 92dvh; overflow-y: auto; }
+    button { touch-action: manipulation; }
+    @media (pointer: coarse) { input, select { font-size: 16px !important; } }
+    @media (max-width: 640px) {
+      .mid-area { flex-direction: column; }
+      #scorecardsPanel { flex-direction: row !important; width: 100% !important; max-height: none !important; overflow-x: auto; overflow-y: hidden; }
+      #scorecardsPanel > div { min-width: 190px; flex: none; }
+      #logPanel { position: fixed; left: 8px; right: 8px; top: 64px; width: auto !important; max-height: 45dvh !important; z-index: 45; }
+    }
+    @media (max-width: 1023px) {
+      .dock { gap: 6px !important; padding: 6px !important; border-radius: 18px !important; }
+      .dock-shop, .dock-end { width: 100% !important; }
+      .dock-shop .grid { grid-template-columns: repeat(6, minmax(60px, 1fr)); overflow-x: auto; }
+      .dock-end button { padding: 8px !important; font-size: 16px !important; }
+      .game-card { width: 96px !important; height: 136px !important; padding: 5px !important; }
+      .card-art { width: 40px; height: 40px; font-size: 22px; margin: 3px 0; }
+      #handContainer { min-height: 146px !important; padding-top: 10px !important; }
+    }
+    @media (orientation: landscape) and (max-height: 520px) {
+      .dock { flex-direction: row !important; align-items: center; }
+      .dock-shop { width: 210px !important; } .dock-end { width: 96px !important; }
+      .dock-shop .grid { grid-template-columns: repeat(3, 1fr); overflow: visible; }
+      .game-card { width: 80px !important; height: 112px !important; }
+      .card-art { width: 30px; height: 30px; font-size: 17px; }
+      #handContainer { min-height: 118px !important; }
+      #scorecardsPanel { width: 175px !important; }
+      .reveal-card { transform: scale(.8); }
+    }
+    #activePlayerBadge { border: 2px solid transparent; transition: border-color .4s; }
+    .turn-chip { border-color: var(--pc); animation: chipPop .8s ease; }
+    @keyframes chipPop { 0% { transform: scale(.7); box-shadow: 0 0 0 0 var(--pc); } 45% { transform: scale(1.18); } 100% { transform: scale(1); box-shadow: 0 0 0 12px transparent; } }
   </style>
 </head>
 <body>
@@ -261,8 +301,8 @@
     <!-- Top Bar -->
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="glass-dark hud-interactive rounded-2xl px-3 py-1.5 flex flex-wrap items-center gap-2 text-[#fff6e5]">
-        <span class="font-display font-bold text-base sm:text-lg">🐑 Wool &amp; Fences</span>
-        <span class="h-4 w-px bg-amber-200/30"></span>
+        <span class="font-display font-bold text-base sm:text-lg hidden sm:inline">🐑 Wool &amp; Fences</span>
+        <span class="h-4 w-px bg-amber-200/30 hidden sm:inline-block"></span>
         <span id="roundBadge" class="px-2 py-0.5 rounded-full bg-amber-600/80 text-amber-50 text-xs font-extrabold">Round 1</span>
         <span id="weatherBadge" class="px-2 py-0.5 rounded-full bg-sky-700/80 text-sky-100 text-xs font-bold">☀️ Calm Skies</span>
         <span id="activePlayerBadge" class="flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/15 text-xs font-extrabold">
@@ -273,7 +313,7 @@
       </div>
 
       <div class="flex items-center gap-1.5 hud-interactive">
-        <button id="cameraOverviewBtn" class="glass-dark hover:bg-[#5e371c] text-amber-100 px-2.5 py-1.5 rounded-xl text-xs font-bold transition">🎥 <span id="camBtnLabel">Overview</span></button>
+        <button id="cameraOverviewBtn" class="glass-dark hover:bg-[#5e371c] text-amber-100 px-2.5 py-1.5 rounded-xl text-xs font-bold transition">🎥 <span id="camBtnLabel" class="hidden sm:inline">Overview</span></button>
         <button id="logToggleBtn" class="glass-dark hover:bg-[#5e371c] text-amber-100 px-2.5 py-1.5 rounded-xl text-xs font-bold transition">📜 Log</button>
         <button id="soundToggleBtn" class="glass-dark hover:bg-[#5e371c] text-amber-100 px-2.5 py-1.5 rounded-xl text-xs font-bold transition">🔊</button>
         <button id="restartBtn" class="glass-dark hover:bg-[#8c2f1b] text-amber-100 px-2.5 py-1.5 rounded-xl text-xs font-bold transition">↺</button>
@@ -281,7 +321,7 @@
     </div>
 
     <!-- Middle Side Area: Scorecards & Game Log -->
-    <div class="flex-1 flex items-start justify-between gap-2 my-2 overflow-hidden">
+    <div class="mid-area flex-1 flex items-start justify-between gap-2 my-2 overflow-hidden">
       <div id="scorecardsPanel" class="hud-interactive flex flex-col gap-2 w-[210px] sm:w-[235px] max-h-full overflow-y-auto slim-scroll"></div>
       <div id="logPanel" class="hidden glass-cream hud-interactive w-[245px] sm:w-[275px] max-h-[260px] rounded-2xl p-3 flex flex-col">
         <div class="flex items-center justify-between mb-1.5">
@@ -293,9 +333,9 @@
     </div>
 
     <!-- Bottom Action Dock -->
-    <div class="glass-cream hud-interactive rounded-3xl p-2.5 sm:p-3 flex flex-col lg:flex-row items-stretch gap-2.5 max-w-6xl w-full mx-auto border-2 border-[#7a4b20]">
+    <div class="dock glass-cream hud-interactive rounded-3xl p-2.5 sm:p-3 flex flex-col lg:flex-row items-stretch gap-2.5 max-w-6xl w-full mx-auto border-2 border-[#7a4b20]">
       <!-- Shop (Focused on Pasture Upgrades — No Buying Cards!) -->
-      <div class="lg:w-[320px] flex flex-col justify-center">
+      <div class="dock-shop lg:w-[320px] flex flex-col justify-center">
         <div class="flex items-center justify-between mb-1">
           <span class="font-display font-bold text-[#4a2e1b] text-xs sm:text-sm">🛒 Pasture Shop</span>
           <span id="activeWoolBadge" class="px-2 py-0.5 rounded-full bg-amber-200 border border-amber-500 text-amber-950 font-extrabold text-[11px]">0 / 15 🧶</span>
@@ -338,7 +378,7 @@
       </div>
 
       <!-- End Turn -->
-      <div class="lg:w-[140px] flex items-center justify-center">
+      <div class="dock-end lg:w-[140px] flex items-center justify-center">
         <button id="endTurnBtn" class="btn-end-turn w-full py-3 rounded-2xl font-display text-lg font-bold tracking-wide">End Turn →</button>
       </div>
     </div>
@@ -625,18 +665,10 @@
     }
 
     function showTurnBanner(player) {
-      const banner = document.getElementById('turnBanner');
-      banner.innerHTML = `
-        <div class="glass-dark rounded-3xl px-8 py-4 flex items-center gap-3 border-2" style="border-color:${player.color.hex}">
-          <span class="w-5 h-5 rounded-full" style="background:${player.color.hex}"></span>
-          <span class="font-display font-bold text-2xl text-amber-100">${player.name}'s Turn</span>
-          ${player.isBot ? '<span class="text-xl">🤖</span>' : ''}
-        </div>`;
-      banner.classList.remove('hidden');
-      banner.classList.remove('turn-banner-anim');
-      void banner.offsetWidth;
-      banner.classList.add('turn-banner-anim');
-      setTimeout(() => banner.classList.add('hidden'), 2200);
+      const b = document.getElementById('activePlayerBadge');
+      b.style.setProperty('--pc', player.color.hex);
+      b.classList.remove('turn-chip'); void b.offsetWidth; b.classList.add('turn-chip');
+      const pm = plotMeshes[player.id]; if (pm) pm.flagBounce = 1;
     }
 
     function setConnBadge(text, cls) {
@@ -672,7 +704,7 @@
     const sunLight = new THREE.DirectionalLight(0xffe7b3, 1.25);
     sunLight.position.set(16, 26, 14);
     sunLight.castShadow = true;
-    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.mapSize.set(...(matchMedia('(pointer: coarse)').matches ? [1024, 1024] : [2048, 2048]));
     sunLight.shadow.camera.near = 5; sunLight.shadow.camera.far = 65;
     sunLight.shadow.camera.left = -20; sunLight.shadow.camera.right = 20;
     sunLight.shadow.camera.top = 20; sunLight.shadow.camera.bottom = -20;
@@ -711,6 +743,7 @@
       rock.position.set(Math.cos(a) * r, 0.15, Math.sin(a) * r); rock.rotation.set(Math.random() * 3, Math.random() * 3, 0); meadowTrees.add(rock);
     }
     tableGroup.add(meadowTrees);
+    window.__tableGrassPending = true;
     scene.add(tableGroup);
 
     // Drifting low-poly clouds around the golden-hour tabletop
@@ -751,7 +784,7 @@
       setTimeout(() => el.remove(), 1850);
     }
     function createCuteSheep(breed = 'merino') {
-      const g = new THREE.Group();
+      const g = new THREE.Group(), legs = [];
       const woolColors = { merino: 0xfffcf2, golden: 0xffd166, cloud: 0xe6f7ff, ram: 0x3b3330, rainbow: 0xf9a8d4, shadow: 0x2a2630 };
       const woolMat = new THREE.MeshStandardMaterial({
         color: woolColors[breed] || 0xfffcf2,
@@ -775,7 +808,7 @@
       }
       [[-0.18,0.18],[0.18,0.18],[-0.18,-0.18],[0.18,-0.18]].forEach(([lx,lz]) => {
         const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.045,0.34,6), darkMat);
-        leg.position.set(lx,0.17,lz); leg.castShadow = true; g.add(leg);
+        leg.position.set(lx,0.17,lz); leg.castShadow = true; g.add(leg); legs.push(leg);
       });
       const skin = new THREE.MeshStandardMaterial({ color: breed === 'ram' || breed === 'shadow' ? 0x6b5a50 : 0xf2c9a8, roughness: 0.8 });
       [-1, 1].forEach(side => {
@@ -794,7 +827,7 @@
         const dot = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), new THREE.MeshStandardMaterial({ color: c }));
         dot.position.set(-0.3 + i * 0.2, 0.9, (i % 2) * 0.12 - 0.05); g.add(dot);
       });
-      g.userData = { breed, baseX: (Math.random()-0.5)*3.4 - 1.2, baseZ: (Math.random()-0.5)*3.0 + 1.0, phase: Math.random()*Math.PI*2, speed: 0.6+Math.random()*0.5 };
+      g.userData = { breed, legs, baseX: (Math.random()-0.5)*3.4 - 1.2, baseZ: (Math.random()-0.5)*3.0 + 1.0, phase: Math.random()*Math.PI*2, speed: 0.6+Math.random()*0.5 };
       g.position.set(g.userData.baseX, 0.86, g.userData.baseZ);
       g.rotation.y = Math.random()*Math.PI*2;
       return g;
@@ -964,6 +997,8 @@
           tufts.push(tuft);
         }
 
+        [0, 1, 2].forEach(k => group.add(Object.assign(makeGrass(130, v => v.set((Math.random() - 0.5) * 8.6, 0.87, (Math.random() - 0.5) * 7.3), k), {})));
+        [[0xfbcfe8, 14], [0xfef08a, 14], [0xffffff, 10]].forEach(([c, n]) => group.add(makeFlowers(n, v => v.set((Math.random() - 0.5) * 8.4, 0.87, (Math.random() - 0.5) * 7.1), c)));
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.8, 8), new THREE.MeshStandardMaterial({ color: 0x4a2e1b }));
         pole.position.set(-3.8, 2.25, 2.9); pole.castShadow = true; group.add(pole);
         const flag = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.68, 0.08), new THREE.MeshStandardMaterial({ color: p.color.num, roughness: 0.5 }));
@@ -990,7 +1025,7 @@
 
         plotsRoot.add(group);
         plotMeshes.push({
-          id: p.id, group, ring, buffRing, tufts, siloHolders, fenceHolder, wallHolder, grabenHolder, turretHolder, sheepHolder,
+          id: p.id, flag, group, ring, buffRing, tufts, siloHolders, fenceHolder, wallHolder, grabenHolder, turretHolder, sheepHolder,
           lastSilosKey: '', lastFence: -1, lastWall: -1, lastGraben: '', lastTurret: '', lastSheepKey: '',
         });
       });
@@ -1001,7 +1036,7 @@
       const isFrozen = state.weather.id === 'moat_freeze';
       state.players.forEach((p, idx) => {
         const pm = plotMeshes[idx];
-        if (!pm) return;
+        if (!pm || deferredPlots.has(p.id)) return;
         const sKey = p.silos.join(',');
         if (pm.lastSilosKey !== sKey) {
           p.silos.forEach((lvl, i) => {
@@ -1043,6 +1078,7 @@
           pm.lastSheepKey = shKey;
         }
       });
+      setWeatherFx(state.weather.id);
       const targetSky = state.weather.sky || 0x4a311c;
       scene.background.setHex(targetSky);
       scene.fog.color.setHex(targetSky);
@@ -1119,7 +1155,144 @@
       floatingParticles.push({ mesh: flashSphere, vy: 0, life: 0.4, tx: bp.x, tz: bp.z, expand: true });
     }
 
+    const deferredPlots = new Set(), tweens = []; let birdScare = 0;
+    function tween(dur, fn, done) { tweens.push({ t: 0, dur, fn, done }); }
+    function seq(steps) { let i = 0; const next = () => { if (i >= steps.length) return; const [d, f] = steps[i++]; if (d <= 0) { f(1); next(); } else tween(d, f, next); }; next(); }
+    function dirtBurst(v, n = 8) {
+      for (let i = 0; i < n; i++) {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), new THREE.MeshBasicMaterial({ color: i % 2 ? 0x6b4423 : 0x4a2e1b, transparent: true, opacity: 1 }));
+        m.position.set(v.x, v.y + 0.2, v.z); scene.add(m);
+        const ang = Math.random() * 6.28, sp = 1 + Math.random() * 2;
+        floatingParticles.push({ mesh: m, vy: 2.5 + Math.random() * 2, g: 9, life: 0.9, vx: Math.cos(ang) * sp, vz: Math.sin(ang) * sp, tx: 0, tz: 0 });
+      }
+    }
+    function createFarmer(hex) {
+      const g = new THREE.Group(), M = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 });
+      const add = (geo, c, x, y, z) => { const m = new THREE.Mesh(geo, M(c)); m.position.set(x, y, z); m.castShadow = true; g.add(m); return m; };
+      add(new THREE.CylinderGeometry(0.22, 0.3, 0.7, 8), hex, 0, 0.65, 0);
+      add(new THREE.SphereGeometry(0.2, 10, 8), 0xf2c9a8, 0, 1.15, 0);
+      add(new THREE.CylinderGeometry(0.36, 0.36, 0.05, 12), 0xe8c170, 0, 1.3, 0);
+      add(new THREE.CylinderGeometry(0.18, 0.2, 0.18, 10), 0xe8c170, 0, 1.4, 0);
+      const legs = [-1, 1].map(s => add(new THREE.CylinderGeometry(0.07, 0.07, 0.4, 6), 0x4a3a2a, s * 0.12, 0.2, 0));
+      const arm = new THREE.Group(); arm.position.set(0.3, 0.95, 0.05); g.add(arm);
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.2, 6), M(0x8d5b32)); handle.position.y = -0.45; arm.add(handle);
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.3, 0.04), M(0x9ca3af)); blade.position.y = -1.1; arm.add(blade);
+      arm.rotation.x = -0.4; g.userData = { arm, legs }; return g;
+    }
+    function playRaid(ev) {
+      const A = plotMeshes[ev.fromPlayerId], B = plotMeshes[ev.toPlayerId]; if (!A || !B) return;
+      const a = A.group.position, b = B.group.position, tunnel = ev.anim === 'tunnel', fl = {};
+      const dir = new THREE.Vector3(a.x - b.x, 0, a.z - b.z).normalize();
+      const dig = new THREE.Vector3(b.x + dir.x * 3.6, 0.87, b.z + dir.z * 3.6), home = new THREE.Vector3(a.x - dir.x * 3.6, 0.87, a.z - dir.z * 3.6);
+      const ids = [ev.fromPlayerId, ev.toPlayerId]; ids.forEach(i => deferredPlots.add(i));
+      const release = () => { if (fl.rel) return; fl.rel = 1; ids.forEach(i => deferredPlots.delete(i)); syncAllPlots3D(); };
+      setTimeout(release, 12000);
+      const f = createFarmer(state.players[ev.fromPlayerId]?.color.num || 0xd94848); scene.add(f);
+      const mound = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.9, 0.5, 9), new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 1 }));
+      mound.position.copy(dig); mound.scale.setScalar(0.01); scene.add(mound);
+      const U = f.userData, face = (v) => { f.rotation.y = Math.atan2(v.x - f.position.x, v.z - f.position.z); };
+      const stealSheep = ev.projectile === 'sheep', stealWool = ev.projectile === 'wool';
+      const victim = stealSheep ? B.sheepHolder.children[B.sheepHolder.children.length - 1] : null; let loot = null;
+      frameRaid(a, b, 9000);
+      const walk = (p0, p1, dur) => [dur, (x) => {
+        f.position.lerpVectors(p0, p1, x); f.position.y = 0.87 + Math.abs(Math.sin(x * dur * 9)) * 0.1;
+        U.legs.forEach((l, i) => { l.rotation.x = Math.sin(x * dur * 9 + i * Math.PI) * 0.6; });
+        if (loot) loot.position.set(f.position.x, f.position.y + 1.9, f.position.z);
+      }];
+      const sink = (dur, up, at) => [dur, (x) => { f.position.copy(at); f.position.y = 0.87 - 1.6 * (up ? 1 - x : x); if (x > 0.4 && !fl['d' + dur + up + at.x]) { fl['d' + dur + up + at.x] = 1; dirtBurst(at, 10); playSound('shovel'); } }];
+      const swing = (x) => {
+        const ph = (x * 3) % 1; U.arm.rotation.x = ph < 0.6 ? 0.2 - 2.2 * (ph / 0.6) : -2.0 + 2.2 * ((ph - 0.6) / 0.4);
+        const n = Math.floor(x * 3 + 0.1); if (n !== fl.n) { fl.n = n; dirtBurst(dig); playSound('shovel'); }
+      };
+      const steps = [];
+      if (tunnel) {
+        steps.push([0, () => { f.position.copy(home); face(dig); fl.n = 0; }], sink(0.7, false, home),
+          [1.5, (x) => { f.visible = false; mound.scale.setScalar(1); mound.position.lerpVectors(home, dig, x); mound.position.y = 0.97; if (Math.random() < 0.3) dirtBurst(mound.position, 2); }],
+          [0, () => { f.visible = true; f.rotation.y = Math.atan2(home.x - dig.x, home.z - dig.z); }], sink(0.6, true, dig));
+      } else {
+        steps.push([0, () => { f.position.copy(home); face(dig); fl.n = 0; }], walk(home, dig, 1.8),
+          [1.5, (x) => { mound.scale.setScalar(Math.min(1, x * 1.5)); swing(x); }]);
+      }
+      if (stealSheep || stealWool) {
+        steps.push([0, () => { if (victim) { scene.attach(victim); loot = victim; } if (stealWool) for (let k = 0; k < 5; k++) setTimeout(() => spawnProjectile(ev.toPlayerId, ev.fromPlayerId, 'wool'), k * 90); playSound('wool'); }],
+          [0.6, (x) => { U.arm.rotation.x = -2.4 * x; if (loot) loot.position.lerp(new THREE.Vector3(f.position.x, f.position.y + 1.9, f.position.z), 0.25 + 0.5 * x); }]);
+        if (tunnel) steps.push([0, () => { if (loot) loot.visible = false; }], sink(0.6, false, dig),
+          [1.5, (x) => { f.visible = false; mound.position.lerpVectors(dig, home, x); mound.position.y = 0.97; if (Math.random() < 0.3) dirtBurst(mound.position, 2); }],
+          [0, () => { f.visible = true; if (loot) loot.visible = true; f.rotation.y = Math.atan2(a.x - home.x, a.z - home.z); }], sink(0.6, true, home));
+        else steps.push([0, () => face(home)], walk(dig, home, 2.0));
+        steps.push([0.6, (x) => { if (loot) loot.position.set(f.position.x + 0.9 * x, 0.87 + (1 - x) * 1.6 + Math.abs(Math.sin(x * 9)) * 0.15 * (1 - x), f.position.z); U.arm.rotation.x = -2.4 + 2 * x; }],
+          [0, () => { spawn3DFloatingText(ev.fromPlayerId, ev.label || 'Stolen!', '#fb7185'); playSound('wool'); }]);
+      } else {
+        steps.push([0, () => { shieldFlash(ev.toPlayerId); playSound('turret'); spawn3DFloatingText(ev.toPlayerId, ev.label || 'BLOCKED!', '#38bdf8'); }],
+          [0.7, (x) => { f.position.lerpVectors(dig, new THREE.Vector3(dig.x + dir.x * 1.4, 0.87, dig.z + dir.z * 1.4), x); f.rotation.z = Math.sin(x * 20) * 0.25 * (1 - x); }],
+          [0.4, () => {}]);
+      }
+      steps.push([0, () => { dirtBurst(f.position, 8); scene.remove(f); scene.remove(mound); if (loot) scene.remove(loot); release(); }]);
+      seq(steps);
+    }
+    function playBlast(ev) {
+      const th = ev.dynamite ? ev.fromPlayerId : ev.playerId, A = plotMeshes[th]; if (!A) return;
+      const targets = ev.dynamite ? [ev.toPlayerId] : state.players.filter(q => q.id !== th && !q.eliminated).map(q => q.id);
+      playSound('wood'); spawn3DFloatingText(ev.dynamite ? ev.toPlayerId : th, ev.label || 'BOOM!', '#fb7185');
+      targets.forEach(tid => {
+        const B = plotMeshes[tid]; if (!B) return;
+        const m = new THREE.Group();
+        m.add(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.5, 8), new THREE.MeshStandardMaterial({ color: ev.dynamite ? 0xc0392b : 0x333333 })));
+        const sp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 6, 6), new THREE.MeshBasicMaterial({ color: 0xffd166 })); sp.position.y = 0.32; m.add(sp);
+        spawnArc(new THREE.Vector3(A.group.position.x, 2.5, A.group.position.z), new THREE.Vector3(B.group.position.x, 1.2, B.group.position.z), m, 1.0, 5, () => {
+          spawnExplosion(tid); playSound('shovel'); screenShake(0.5, 400); flashScreen('rgba(255,120,40,0.3)'); birdScare = 1.5;
+        });
+      });
+      if (targets.length === 1 && plotMeshes[targets[0]]) frameRaid(A.group.position, plotMeshes[targets[0]].group.position, 3000);
+    }
+    function playWolf() {
+      const w = new THREE.Group(), M = new THREE.MeshStandardMaterial({ color: 0x2b2b35, roughness: 0.9 });
+      [[1.2, 0.5, 0.5, 0, 0.7, 0], [0.45, 0.4, 0.4, 0.8, 0.9, 0], [0.5, 0.1, 0.12, -0.8, 0.9, 0]].forEach(([x, y, z, px, py, pz]) => { const m = new THREE.Mesh(new THREE.BoxGeometry(x, y, z), M); m.position.set(px, py, pz); m.castShadow = true; w.add(m); });
+      [-0.1, 0.1].forEach(z => { const e = new THREE.Mesh(new THREE.SphereGeometry(0.05, 6, 6), new THREE.MeshBasicMaterial({ color: 0xff3030 })); e.position.set(1.05, 1, z); w.add(e); });
+      const ang = Math.random() * 6.28, r = 24, p0 = new THREE.Vector3(Math.cos(ang) * r, 0, Math.sin(ang) * r), p1 = p0.clone().multiplyScalar(-1);
+      w.rotation.y = Math.atan2(p1.x - p0.x, p1.z - p0.z) - Math.PI / 2; scene.add(w); birdScare = 1.5;
+      tween(3.2, (x) => { w.position.lerpVectors(p0, p1, x); w.position.y = 0.2 + Math.abs(Math.sin(x * 40)) * 0.35; }, () => scene.remove(w));
+    }
+    // Weather: rain, snow, festival sparkles
+    let wxPts = null, wxKind = '';
+    function setWeatherFx(id) {
+      const kind = id === 'heavy_rain' ? 'rain' : id === 'moat_freeze' ? 'snow' : (id === 'festival' || id === 'rainbow_sky') ? 'sparkle' : '';
+      if (kind === wxKind) return; wxKind = kind;
+      if (wxPts) { scene.remove(wxPts); wxPts = null; } if (!kind) return;
+      const n = 700, pos = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { pos[i * 3] = (Math.random() - 0.5) * 60; pos[i * 3 + 1] = Math.random() * 18; pos[i * 3 + 2] = (Math.random() - 0.5) * 60; }
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      wxPts = new THREE.Points(geo, new THREE.PointsMaterial({ color: kind === 'rain' ? 0x9ec5ff : kind === 'snow' ? 0xffffff : 0xffd166, size: kind === 'rain' ? 0.12 : 0.24, transparent: true, opacity: 0.8 }));
+      wxPts.frustumCulled = false; wxPts.userData.kind = kind; scene.add(wxPts);
+    }
+    // Wind-swept grass (instanced blades) + birds
+    const grassU = { uTime: { value: 0 } };
+    const bladeGeo = new THREE.ConeGeometry(0.06, 1, 4); bladeGeo.translate(0, 0.5, 0);
+    { const pa = bladeGeo.attributes.position, c = []; for (let i = 0; i < pa.count; i++) { const k = 0.45 + 0.55 * pa.getY(i); c.push(k, k, k); } bladeGeo.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); }
+    const grassMats = [0x6fbf3a, 0x4d9e2a, 0x8bd04f].map(col => {
+      const m = new THREE.MeshLambertMaterial({ color: col, vertexColors: true });
+      m.onBeforeCompile = (sh) => { sh.uniforms.uTime = grassU.uTime; sh.vertexShader = 'uniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n float sw = sin(uTime*2.0 + instanceMatrix[3].x*1.7 + instanceMatrix[3].z*1.3) * 0.18 * position.y; transformed.x += sw; transformed.z += sw*0.5;'); };
+      return m;
+    });
+    function makeGrass(n, spot, tint) {
+      const mesh = new THREE.InstancedMesh(bladeGeo, grassMats[tint % 3], n), d = new THREE.Object3D();
+      for (let i = 0; i < n; i++) { spot(d.position); d.rotation.y = Math.random() * 6.28; d.scale.set(1, 0.22 + Math.random() * 0.32, 1); d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); }
+      mesh.frustumCulled = false; return mesh;
+    }
+    function makeFlowers(n, spot, color) {
+      const mesh = new THREE.InstancedMesh(new THREE.SphereGeometry(0.08, 6, 6), new THREE.MeshBasicMaterial({ color }), n), d = new THREE.Object3D();
+      for (let i = 0; i < n; i++) { spot(d.position); d.position.y += 0.3; d.updateMatrix(); mesh.setMatrixAt(i, d.matrix); } mesh.frustumCulled = false; return mesh;
+    }
+    const birds = [];
+    for (let i = 0; i < 7; i++) {
+      const g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x2b2b33, roughness: 0.9 });
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 6), m); body.scale.z = 1.8; g.add(body);
+      const wings = [-1, 1].map(sd => { const w = new THREE.Group(), wm = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.03, 0.28), m); wm.position.x = sd * 0.35; w.add(wm); g.add(w); return w; });
+      g.userData = { wings, ang: Math.random() * 6.28, rad: 15 + Math.random() * 10, h: 7 + Math.random() * 4, sp: 0.25 + Math.random() * 0.15, flap: 8 + Math.random() * 3, dir: i % 2 ? 1 : -1 };
+      scene.add(g); birds.push(g);
+    }
     const pops = [];
+    [0, 1, 2].forEach(k => tableGroup.add(makeGrass(450, v => { const r = Math.sqrt(Math.random()) * 23.5, a = Math.random() * 6.28; v.set(Math.cos(a) * r, 0, Math.sin(a) * r); }, k)));
     function popIn(obj) { obj.scale.setScalar(0.01); pops.push({ obj, t: 0 }); }
     function spawnArc(from, to, mesh, dur, arc, onDone) {
       mesh.position.copy(from); scene.add(mesh);
@@ -1170,32 +1343,30 @@
       setTimeout(() => { pm.ring.material.opacity = 0; }, 600);
     }
 
+    function aspectK() { return Math.max(1, 0.82 / camera.aspect); }
     function focusCameraOnActive(forceOverview = false) {
       if (camState.cinematicPlayerId !== null && performance.now() < camState.cinematicUntil) return;
       if (forceOverview || state.overviewMode || !state.inGame) {
         camState.targetPos.set(0, 0, 0);
-        camState.targetRadius = state.players.length <= 2 ? 25 : 31;
+        camState.targetRadius = (state.players.length <= 2 ? 25 : 31) * aspectK();
         camState.targetPhi = 0.86;
       } else {
         const pm = plotMeshes[state.currentPlayerIndex];
         if (pm) {
           camState.targetPos.set(pm.group.position.x, 0.5, pm.group.position.z);
-          camState.targetRadius = 18.2;
+          camState.targetRadius = 18.2 * aspectK();
           camState.targetPhi = 0.82;
         }
       }
     }
 
-    function cinematicFocus(playerId, durationMs = 1800) {
-      const pm = plotMeshes[playerId];
-      if (!pm) return;
-      camState.cinematicPlayerId = playerId;
-      camState.cinematicUntil = performance.now() + durationMs;
-      camState.targetPos.set(pm.group.position.x, 0.8, pm.group.position.z);
-      camState.targetRadius = 11;
-      camState.targetPhi = 0.72;
+    function cinematicFocus() {} // intentionally empty: no zoom-ins on events
+    // Pan (never zoom in) so both plots of a raid are visible while it plays out
+    function frameRaid(a, b, ms) {
+      camState.cinematicPlayerId = 0; camState.cinematicUntil = performance.now() + ms;
+      camState.targetPos.set((a.x + b.x) / 2, 0, (a.z + b.z) / 2);
+      camState.targetRadius = Math.max(28, Math.hypot(a.x - b.x, a.z - b.z) * 1.25) * aspectK(); camState.targetPhi = 0.9;
     }
-
     function screenShake(intensity = 0.4, durationMs = 400) {
       camState.shake = intensity;
       setTimeout(() => { camState.shake = 0; }, durationMs);
@@ -1210,18 +1381,28 @@
       setTimeout(() => el.classList.add('hidden'), 500);
     }
 
-    canvas.addEventListener('pointerdown', (e) => { camState.dragging = true; camState.lastX = e.clientX; camState.lastY = e.clientY; });
+    const ptrs = new Map(); let pinchD = 0;
+    const pinchDist = () => { const [a, b] = [...ptrs.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]) || 1; };
+    canvas.addEventListener('pointerdown', (e) => {
+      ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+      camState.dragging = ptrs.size === 1; camState.lastX = e.clientX; camState.lastY = e.clientY;
+      if (ptrs.size === 2) pinchD = pinchDist();
+    });
     window.addEventListener('pointermove', (e) => {
+      if (!ptrs.has(e.pointerId)) return;
+      ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+      if (ptrs.size === 2) { const d = pinchDist(); camState.targetRadius = Math.max(12, Math.min(60, camState.targetRadius * pinchD / d)); pinchD = d; return; }
       if (!camState.dragging) return;
       camState.targetTheta -= (e.clientX - camState.lastX) * 0.0065;
       camState.targetPhi = Math.max(0.45, Math.min(1.25, camState.targetPhi - (e.clientY - camState.lastY) * 0.005));
       camState.lastX = e.clientX; camState.lastY = e.clientY;
     });
-    window.addEventListener('pointerup', () => { camState.dragging = false; });
-    canvas.addEventListener('wheel', (e) => { camState.targetRadius = Math.max(12, Math.min(42, camState.targetRadius + e.deltaY * 0.015)); }, { passive: true });
+    const endPtr = (e) => { ptrs.delete(e.pointerId); camState.dragging = false; };
+    window.addEventListener('pointerup', endPtr); window.addEventListener('pointercancel', endPtr);
+    canvas.addEventListener('wheel', (e) => { camState.targetRadius = Math.max(12, Math.min(60, camState.targetRadius + e.deltaY * 0.015)); }, { passive: true });
     window.addEventListener('resize', () => {
       camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix();
-      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setSize(window.innerWidth, window.innerHeight); focusCameraOnActive();
     });
 
     const clock = new THREE.Clock();
@@ -1260,16 +1441,22 @@
         pm.ring.material.opacity = isTargeted ? 0.85 : (isActive ? 0.55 + Math.sin(t*4)*0.2 : 0);
         pm.buffRing.material.opacity = p.doubleWoolTurns > 0 ? 0.65 + Math.sin(t*5)*0.25 : 0;
         pm.buffRing.position.y = 1.05 + Math.sin(t*3)*0.12;
+        const fy = (isActive ? 3.25 : 2.5) + (pm.flagBounce > 0 ? Math.sin(pm.flagBounce * 14) * 0.25 * pm.flagBounce : 0);
+        pm.flag.position.y += (fy - pm.flag.position.y) * 0.1; pm.flag.rotation.y = Math.sin(t * 3 + idx) * 0.18;
+        if (pm.flagBounce > 0) pm.flagBounce -= dt * 1.2;
         pm.tufts.forEach(tf => { tf.rotation.z = Math.sin(t*2.2 + tf.userData.phase) * 0.14; });
         if (pm.turretHolder.children[0]?.userData?.head && p.turretCooldown === 0) {
           pm.turretHolder.children[0].userData.head.rotation.y = Math.sin(t * 0.8 + idx) * 1.1;
         }
         pm.sheepHolder.children.forEach(sheep => {
-          const u = sheep.userData;
+          const u = sheep.userData; const px = sheep.position.x, pz = sheep.position.z;
           sheep.position.x = u.baseX + Math.sin(t*0.5*u.speed + u.phase)*0.3;
           sheep.position.z = u.baseZ + Math.cos(t*0.4*u.speed + u.phase)*0.25;
           sheep.position.y = 0.86 + Math.abs(Math.sin(t*2.8*u.speed + u.phase))*0.16;
           u.hop = (u.hop || 0) * 0.9; sheep.position.y += u.hop * 0.6;
+          const mx = sheep.position.x - px, mz = sheep.position.z - pz;
+          if (mx * mx + mz * mz > 1e-6) { let da = Math.atan2(mx, mz) - sheep.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); sheep.rotation.y += da * 0.08; }
+          if (u.legs) u.legs.forEach((l, i) => { l.rotation.x = Math.sin(t * 6 * u.speed + u.phase + (i % 2) * Math.PI) * 0.35; });
         });
       });
 
@@ -1287,7 +1474,7 @@
           fp.mesh.scale.multiplyScalar(1 + dt * 8);
           fp.mesh.material.opacity = Math.max(0, fp.life * 2);
         } else {
-          fp.mesh.position.y += fp.vy * dt;
+          fp.vy -= (fp.g || 0) * dt; fp.mesh.position.y += fp.vy * dt;
           if (fp.vx !== undefined) {
             fp.mesh.position.x += fp.vx * dt;
             fp.mesh.position.z += fp.vz * dt;
@@ -1316,6 +1503,26 @@
         p.mesh.position.y = p.from.y + (p.to.y - p.from.y) * e + Math.sin(e * Math.PI) * p.arcHeight;
         p.mesh.rotation.y += dt * 8;
         p.mesh.rotation.x += dt * 4;
+      }
+      grassU.uTime.value = t; birdScare *= 0.985;
+      birds.forEach(b => {
+        const u = b.userData; u.ang += u.sp * dt * u.dir * (1 + birdScare * 3);
+        b.position.set(Math.cos(u.ang) * u.rad, u.h + Math.sin(u.ang * 3) * 0.5 + birdScare * 3, Math.sin(u.ang) * u.rad);
+        b.rotation.y = Math.atan2(-Math.sin(u.ang) * u.dir, Math.cos(u.ang) * u.dir);
+        const fl = Math.sin(t * u.flap * (1 + birdScare)) * 0.6; u.wings[0].rotation.z = fl; u.wings[1].rotation.z = -fl;
+      });
+      if (wxPts) {
+        const pa = wxPts.geometry.attributes.position, k = wxPts.userData.kind;
+        for (let i = 0; i < pa.count; i++) {
+          let y = pa.getY(i);
+          if (k === 'rain') y -= 22 * dt; else if (k === 'snow') { y -= 2 * dt; pa.setX(i, pa.getX(i) + Math.sin(t + i) * 0.01); } else y += 0.8 * dt;
+          if (y < 0) y = 18; else if (y > 18) y = 0; pa.setY(i, y);
+        }
+        pa.needsUpdate = true;
+      }
+      for (let i = tweens.length - 1; i >= 0; i--) {
+        const q = tweens[i]; q.t += dt; const x = Math.min(1, q.t / q.dur); q.fn(x);
+        if (x >= 1) { tweens.splice(i, 1); if (q.done) q.done(); }
       }
       for (let i = pops.length - 1; i >= 0; i--) {
         const q = pops[i]; q.t += dt / 0.55; const x = Math.min(1, q.t), c1 = 1.70158;
@@ -1530,6 +1737,8 @@
 
     function triggerVisualEvent(ev) {
       if (ev.card) showCardCast(ev.card);
+      if (ev.anim) { playRaid(ev); return; }
+      if (ev.dynamite || ev.explosionAll) { playBlast(ev); return; }
       if (ev.kind === 'draw') { playSound('wool'); showReveal(ev); cinematicFocus(ev.playerId, 1500); pulsePlot(ev.playerId, parseInt(RARITY[SHEEP_BREEDS[ev.breed].rarity].color.slice(1), 16)); return; }
       if (ev.kind === 'harvest' && !ev.label) { harvestFx(ev.playerId); cinematicFocus(ev.playerId, 1200); return; }
       if (ev.kind === 'steal' && /BLOCK|WALL|FENCE/.test(ev.label || '')) shieldFlash(ev.playerId);
@@ -1537,11 +1746,11 @@
       else if (ev.kind === 'steal') {
         playSound('shovel'); spawnWoolBurst(ev.playerId, 6, 0xffd166);
         if (ev.label) spawn3DFloatingText(ev.playerId, ev.label, '#fb7185');
-        cinematicFocus(ev.playerId, 2000);
+        if (ev.fromPlayerId !== undefined && ev.toPlayerId !== undefined) frameRaid(plotMeshes[ev.fromPlayerId].group.position, plotMeshes[ev.toPlayerId].group.position, 2600);
         if (ev.flash) flashScreen('rgba(255,80,40,0.55)');
         screenShake(ev.shake || 0.25, 350);
         if (ev.projectile && ev.fromPlayerId !== undefined && ev.toPlayerId !== undefined) {
-          spawnProjectile(ev.fromPlayerId, ev.toPlayerId, ev.projectile);
+          for (let k = 0; k < (ev.projectile === 'wool' ? 5 : 1); k++) setTimeout(() => spawnProjectile(ev.fromPlayerId, ev.toPlayerId, ev.projectile), k * 90);
         }
         if (ev.explosion) spawnExplosion(ev.playerId);
         if (ev.explosionAll) {
@@ -1550,7 +1759,7 @@
         pulsePlot(ev.playerId, 0xff4d4d);
       }
       else if (ev.kind === 'turret') { playSound('turret'); spawnWoolBurst(ev.playerId, 9, 0x38bdf8); spawn3DFloatingText(ev.playerId, 'INTERCEPTED! 🗼', '#38bdf8'); cinematicFocus(ev.playerId, 1800); screenShake(0.35, 350); pulsePlot(ev.playerId, 0x38bdf8); }
-      else if (ev.kind === 'wolf') { playSound('wolf'); showToast('🐺 Midnight Wolf prowled the pastures!', 'bg-purple-100 border-purple-600 text-purple-950'); screenShake(0.5, 500); }
+      else if (ev.kind === 'wolf') { playWolf(); playSound('wolf'); showToast('🐺 Midnight Wolf prowled the pastures!', 'bg-purple-100 border-purple-600 text-purple-950'); screenShake(0.5, 500); }
       else if (ev.kind === 'upgrade') { playSound('wood'); spawnWoolBurst(ev.playerId, 5, 0x38bdf8); if (ev.label) spawn3DFloatingText(ev.playerId, ev.label, '#86efac'); cinematicFocus(ev.playerId, 1200); pulsePlot(ev.playerId, 0x86efac); }
     }
 
@@ -1628,6 +1837,7 @@
         if (!card) return;
         p.hand.splice(payload.cardIndex, 1);
         ev = executeCardEffect(p, card, payload.targetId);
+        if (ev && ev.kind === 'steal' && (card.id === 'shovel' || card.id === 'tunnel_boring')) { ev.anim = card.id === 'shovel' ? 'dig' : 'tunnel'; ev.fromPlayerId = p.id; ev.toPlayerId = payload.targetId; }
         if (ev) ev.card = { icon: card.icon, name: card.name, desc: card.desc, by: p.name, color: p.color.hex };
       } else if (action === 'END_TURN') {
         advanceTurn();
@@ -1756,7 +1966,7 @@
             const bi = target.silos.findIndex(l => l > 1);
             if (bi !== -1) { target.silos[bi] -= 1; addLog(`🧨 ${p.name} downgraded ${target.name}'s Silo #${bi+1}!`); }
           }
-          return { kind: 'steal', playerId: target.id, label: 'BLASTED!', flash: true, shake: 0.5, explosion: true };
+          return { kind: 'steal', playerId: target.id, label: 'BLASTED!', flash: true, shake: 0.5, explosion: true, dynamite: true, fromPlayerId: p.id, toPlayerId: target.id };
         } else if (card.id === 'tunnel_boring') {
           if (target.wallHits > 0) { target.wallHits -= 1; addLog(`⛏️ ${p.name}'s Tunnel hit ${target.name}'s Stone Wall!`); return { kind: 'steal', playerId: target.id, label: 'WALL BLOCKED!' }; }
           const idx = target.sheepList.findIndex(b => SHEEP_BREEDS[b]?.stealable !== false);
@@ -1937,6 +2147,11 @@
     function renderHUD() {
       const p = state.players[state.currentPlayerIndex];
       if (!p) return;
+      document.getElementById('activePlayerNameTop').textContent = p.name;
+      document.getElementById('activeColorDot').style.background = p.color.hex;
+      const wb = document.getElementById('activeWoolBadge');
+      if (wb.dataset.w && wb.dataset.w !== String(p.wool)) { wb.classList.remove('wool-pop'); void wb.offsetWidth; wb.classList.add('wool-pop'); }
+      wb.dataset.w = p.wool;
       document.getElementById('roundBadge').textContent = state.gameMode === 'blue_ribbon' ? `Round ${state.round}/${MAX_ROUNDS}` : `Round ${state.round}`;
       document.getElementById('weatherBadge').textContent = `${state.weather.icon} ${state.weather.name}`;
       const isMyTurn = state.mode === 'local' || state.currentPlayerIndex === myPlayerId;
@@ -2140,6 +2355,7 @@
     }
 
     renderLocalInputs();
+    focusCameraOnActive(true);
     animate();
   </script>
 </body>
