@@ -114,6 +114,13 @@
       100% { transform: scale(1); }
     }
     .wool-pop { animation: woolPop 0.4s ease; }
+
+    @keyframes screenFlash {
+      0% { opacity: 0; }
+      10% { opacity: 0.6; }
+      100% { opacity: 0; }
+    }
+    .screen-flash { animation: screenFlash 0.5s ease forwards; }
   </style>
 </head>
 <body>
@@ -150,6 +157,7 @@
   <div id="floatingLabels" class="fixed inset-0 z-30 pointer-events-none overflow-hidden"></div>
   <div id="toastContainer" class="fixed top-20 left-1/2 z-50 pointer-events-none flex flex-col items-center gap-2"></div>
   <div id="turnBanner" class="hidden fixed top-1/3 left-1/2 z-50 pointer-events-none turn-banner-anim"></div>
+  <div id="screenFlash" class="hidden fixed inset-0 z-40 pointer-events-none screen-flash"></div>
 
   <!-- ================= SETUP / P2P LOBBY OVERLAY ================= -->
   <div id="setupScreen" class="fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-4 bg-[#221208]/40 backdrop-blur-[2px] overflow-y-auto">
@@ -610,6 +618,7 @@
       targetPos: new THREE.Vector3(0, 0, 0), currentTarget: new THREE.Vector3(0, 0, 0),
       theta: 0.55, phi: 0.85, radius: 26, targetTheta: 0.55, targetPhi: 0.85, targetRadius: 26,
       dragging: false, lastX: 0, lastY: 0,
+      cinematicPlayerId: null, cinematicUntil: 0, shake: 0,
     };
 
     scene.add(new THREE.HemisphereLight(0xfff4dd, 0x5c3c22, 0.78));
@@ -984,6 +993,30 @@
       }
     }
 
+    function cinematicFocus(playerId, durationMs = 1800) {
+      const pm = plotMeshes[playerId];
+      if (!pm) return;
+      camState.cinematicPlayerId = playerId;
+      camState.cinematicUntil = performance.now() + durationMs;
+      camState.targetPos.set(pm.group.position.x, 0.8, pm.group.position.z);
+      camState.targetRadius = 13;
+      camState.targetPhi = 0.75;
+    }
+
+    function screenShake(intensity = 0.4, durationMs = 400) {
+      camState.shake = intensity;
+      setTimeout(() => { camState.shake = 0; }, durationMs);
+    }
+
+    function flashScreen(color = 'rgba(255,80,80,0.5)') {
+      const el = document.getElementById('screenFlash');
+      el.style.background = color;
+      el.classList.remove('hidden', 'screen-flash');
+      void el.offsetWidth;
+      el.classList.add('screen-flash');
+      setTimeout(() => el.classList.add('hidden'), 500);
+    }
+
     canvas.addEventListener('pointerdown', (e) => { camState.dragging = true; camState.lastX = e.clientX; camState.lastY = e.clientY; });
     window.addEventListener('pointermove', (e) => {
       if (!camState.dragging) return;
@@ -1003,14 +1036,25 @@
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.05);
       const t = clock.elapsedTime;
+      if (camState.cinematicPlayerId !== null && performance.now() > camState.cinematicUntil) {
+        camState.cinematicPlayerId = null;
+        focusCameraOnActive();
+      }
       if (!state.inGame) camState.targetTheta += dt * 0.14;
       camState.theta += (camState.targetTheta - camState.theta) * 0.06;
       camState.phi += (camState.targetPhi - camState.phi) * 0.06;
       camState.radius += (camState.targetRadius - camState.radius) * 0.06;
       camState.currentTarget.lerp(camState.targetPos, 0.07);
-      camera.position.x = camState.currentTarget.x + camState.radius * Math.sin(camState.phi) * Math.sin(camState.theta);
-      camera.position.y = camState.currentTarget.y + camState.radius * Math.cos(camState.phi);
-      camera.position.z = camState.currentTarget.z + camState.radius * Math.sin(camState.phi) * Math.cos(camState.theta);
+      let shakeX = 0, shakeY = 0, shakeZ = 0;
+      if (camState.shake > 0) {
+        shakeX = (Math.random() - 0.5) * camState.shake;
+        shakeY = (Math.random() - 0.5) * camState.shake;
+        shakeZ = (Math.random() - 0.5) * camState.shake;
+        camState.shake *= 0.92;
+      }
+      camera.position.x = camState.currentTarget.x + camState.radius * Math.sin(camState.phi) * Math.sin(camState.theta) + shakeX;
+      camera.position.y = camState.currentTarget.y + camState.radius * Math.cos(camState.phi) + shakeY;
+      camera.position.z = camState.currentTarget.z + camState.radius * Math.sin(camState.phi) * Math.cos(camState.theta) + shakeZ;
       camera.lookAt(camState.currentTarget);
 
       plotMeshes.forEach((pm, idx) => {
@@ -1256,11 +1300,17 @@
     });
 
     function triggerVisualEvent(ev) {
-      if (ev.kind === 'harvest') { playSound('wool'); spawnWoolBurst(ev.playerId, 6); if (ev.label) spawn3DFloatingText(ev.playerId, ev.label, '#fde047'); }
-      else if (ev.kind === 'steal') { playSound('shovel'); spawnWoolBurst(ev.playerId, 6, 0xffd166); if (ev.label) spawn3DFloatingText(ev.playerId, ev.label, '#fb7185'); }
-      else if (ev.kind === 'turret') { playSound('turret'); spawnWoolBurst(ev.playerId, 9, 0x38bdf8); spawn3DFloatingText(ev.playerId, 'INTERCEPTED! 🗼', '#38bdf8'); }
-      else if (ev.kind === 'wolf') { playSound('wolf'); showToast('🐺 Midnight Wolf prowled the pastures!', 'bg-purple-100 border-purple-600 text-purple-950'); }
-      else if (ev.kind === 'upgrade') { playSound('wood'); spawnWoolBurst(ev.playerId, 5, 0x38bdf8); if (ev.label) spawn3DFloatingText(ev.playerId, ev.label, '#86efac'); }
+      if (ev.kind === 'harvest') { playSound('wool'); spawnWoolBurst(ev.playerId, 6); if (ev.label) spawn3DFloatingText(ev.playerId, ev.label, '#fde047'); cinematicFocus(ev.playerId, 1200); }
+      else if (ev.kind === 'steal') {
+        playSound('shovel'); spawnWoolBurst(ev.playerId, 6, 0xffd166);
+        if (ev.label) spawn3DFloatingText(ev.playerId, ev.label, '#fb7185');
+        cinematicFocus(ev.playerId, 2000);
+        if (ev.flash) flashScreen('rgba(255,80,40,0.55)');
+        screenShake(ev.shake || 0.25, 350);
+      }
+      else if (ev.kind === 'turret') { playSound('turret'); spawnWoolBurst(ev.playerId, 9, 0x38bdf8); spawn3DFloatingText(ev.playerId, 'INTERCEPTED! 🗼', '#38bdf8'); cinematicFocus(ev.playerId, 1800); screenShake(0.35, 350); }
+      else if (ev.kind === 'wolf') { playSound('wolf'); showToast('🐺 Midnight Wolf prowled the pastures!', 'bg-purple-100 border-purple-600 text-purple-950'); screenShake(0.5, 500); }
+      else if (ev.kind === 'upgrade') { playSound('wood'); spawnWoolBurst(ev.playerId, 5, 0x38bdf8); if (ev.label) spawn3DFloatingText(ev.playerId, ev.label, '#86efac'); cinematicFocus(ev.playerId, 1200); }
     }
 
     function dispatchIntent(action, payload = {}) {
@@ -1403,7 +1453,7 @@
           const st = Math.min(2, r.wool); r.wool -= st; p.wool = Math.min(getPlayerCap(p), p.wool + st);
         });
         addLog(`💣 ${p.name} threw a Wool Grenade at all rivals!`);
-        return { kind: 'steal', playerId: p.id, label: 'BOOM!' };
+        return { kind: 'steal', playerId: p.id, label: 'BOOM!', flash: true, shake: 0.6 };
       } else if (target && !target.eliminated) {
         if (card.id === 'turret_jam') {
           if (target.hasTurret) { target.turretCooldown = 2; addLog(`📵 ${p.name} jammed ${target.name}'s Turret (2t)!`); }
@@ -1442,7 +1492,7 @@
             const bi = target.silos.findIndex(l => l > 1);
             if (bi !== -1) { target.silos[bi] -= 1; addLog(`🧨 ${p.name} downgraded ${target.name}'s Silo #${bi+1}!`); }
           }
-          return { kind: 'steal', playerId: target.id, label: 'BLASTED!' };
+          return { kind: 'steal', playerId: target.id, label: 'BLASTED!', flash: true, shake: 0.5 };
         } else if (card.id === 'tunnel_boring') {
           if (target.wallHits > 0) { target.wallHits -= 1; addLog(`⛏️ ${p.name}'s Tunnel hit ${target.name}'s Stone Wall!`); return { kind: 'steal', playerId: target.id, label: 'WALL BLOCKED!' }; }
           const idx = target.sheepList.findIndex(b => SHEEP_BREEDS[b]?.stealable !== false);
