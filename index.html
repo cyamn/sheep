@@ -132,6 +132,14 @@
     .game-card::after { content:''; position:absolute; inset:4px; border:1px dashed rgba(0,0,0,.18); border-radius:12px; pointer-events:none; }
     .btn-wood { border-radius: 14px; font-family:'Fredoka',sans-serif; }
     h1.font-display { text-shadow: 0 2px 0 #f0c98a, 0 4px 8px rgba(0,0,0,.2); letter-spacing:.5px; }
+    .reveal-card { width:250px; perspective:800px; animation: revealIn 1.1s cubic-bezier(.2,.9,.3,1.2) both; }
+    .reveal-face { text-align:center; padding:22px 14px; border-radius:22px; background:linear-gradient(180deg,#fffdf5,#f6e6c4);
+      border:5px solid var(--rc); box-shadow:0 0 0 4px rgba(255,255,255,.5), 0 0 50px var(--rc), 0 20px 40px rgba(0,0,0,.5); }
+    @keyframes revealIn { 0% { transform: translateY(60px) rotateY(180deg) scale(.4); opacity:0; } 60% { transform: rotateY(0) scale(1.15); opacity:1; } 100% { transform: rotateY(0) scale(1); } }
+    .cast-card { width:170px; padding:12px; border-radius:18px; text-align:center; background:#fff8e6; border:3px solid #7a4b20; color:#4a2e1b;
+      box-shadow:0 16px 36px rgba(0,0,0,.5); animation: castIn 1.7s ease forwards; }
+    @keyframes castIn { 0% { transform: translate(-50%,160px) scale(.3) rotate(-12deg); opacity:0; } 20% { transform: translate(-50%,0) scale(1.15) rotate(3deg); opacity:1; }
+      30% { transform: translate(-50%,0) scale(1) rotate(0); } 80% { transform: translate(-50%,0) scale(1); opacity:1; } 100% { transform: translate(-50%,-40px) scale(.9); opacity:0; } }
   </style>
 </head>
 <body>
@@ -237,9 +245,8 @@
       <div id="gameModeRow" class="mt-4 pt-3 border-t border-[#d8bd97]">
         <label class="block text-[11px] font-extrabold uppercase tracking-wider text-[#6b4423] mb-1">Game Mode / Goal</label>
         <select id="gameModeSelect" class="w-full rounded-xl border-2 border-[#c7a983] bg-white/90 px-3 py-2 font-bold text-sm text-[#4a2e1b] focus:outline-none focus:border-[#7a4b20]">
-          <option value="grand_rancher">Grand Rancher (100 Wool OR 4× Lv3+ Silos OR 15 Rounds)</option>
-          <option value="wool_tycoon">Wool Tycoon (First to 150 Wool)</option>
-          <option value="last_flock">Last Flock Standing (Elimination — 0 Sheep &amp; &lt;8 Wool = Out!)</option>
+          <option value="blue_ribbon">🏅 Blue Ribbon Fair (first to 40 Fame, or most Fame after 12 rounds)</option>
+          <option value="last_flock">💀 Last Flock Standing (0 Sheep &amp; &lt;8 Wool = Out!)</option>
         </select>
       </div>
 
@@ -295,7 +302,7 @@
         </div>
         <div class="grid grid-cols-3 gap-1.5">
           <button id="buySheepBtn" class="btn-wood rounded-xl px-2 py-1 text-left" title="Buy a sheep (random or pick breed)">
-            <div class="font-bold text-[11px]">🐑 Sheep</div>
+            <div class="font-bold text-[11px]">🎲 Draw</div>
             <div id="costSheep" class="text-[9px] font-extrabold text-[#5c3008]">8 🧶</div>
           </button>
           <button id="manageBarnsBtn" class="btn-wood rounded-xl px-2 py-1 text-left" title="Build or upgrade 2x2 Barn-Silos">
@@ -341,10 +348,10 @@
   <div id="sheepModal" class="hidden fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
     <div class="glass-cream border-4 border-[#7a4b20] rounded-3xl max-w-md w-full p-5 shadow-2xl">
       <div class="flex items-center justify-between mb-2">
-        <h3 class="font-display text-2xl font-bold text-[#4a2e1b]">🐑 Adopt a Sheep</h3>
+        <h3 class="font-display text-2xl font-bold text-[#4a2e1b]">🎲 Draw a Sheep</h3>
         <button id="closeSheepModalBtn" class="text-sm font-bold text-[#7a4b20] hover:text-black px-2">✕</button>
       </div>
-      <p class="text-xs font-bold text-[#6b4423] mb-3">Choose a specific breed or roll a weighted random sheep!</p>
+      <p class="text-xs font-bold text-[#6b4423] mb-3">Every sheep is a surprise — rarer ones earn more Fame and wool!</p>
       <div id="sheepBreedGrid" class="space-y-2 mb-4"></div>
       <button id="closeSheepModalFooter" class="w-full py-2 rounded-xl bg-stone-300/80 hover:bg-stone-300 font-bold text-stone-800 transition">Cancel</button>
     </div>
@@ -373,6 +380,8 @@
     </div>
   </div>
 
+  <div id="revealOverlay" class="hidden fixed inset-0 z-[60] flex items-center justify-center bg-black/60 cursor-pointer"></div>
+  <div id="cardCast" class="hidden fixed top-1/3 left-1/2 z-50 pointer-events-none"></div>
   <!-- ================= PASS THE DEVICE OVERLAY (Local Only) ================= -->
   <div id="passOverlay" class="hidden fixed inset-0 z-50 bg-[#1e1108] flex items-center justify-center p-4">
     <div class="glass-cream border-4 border-[#d49a5a] rounded-3xl max-w-md w-full p-8 text-center shadow-2xl">
@@ -419,6 +428,24 @@
       ram:    { id: 'ram',    name: 'Midnight Ram', icon: '🐏', wool: 1, cap: 0, stealable: false, costBonus: 4, desc: '+1 wool/round, theft-proof!' },
     };
 
+    const RARITY = {
+      common: { name: 'Common', color: '#9ca3af', pts: 1 }, uncommon: { name: 'Uncommon', color: '#22c55e', pts: 2 },
+      rare: { name: 'Rare', color: '#3b82f6', pts: 3 }, epic: { name: 'Epic', color: '#a855f7', pts: 5 }, legendary: { name: 'Legendary', color: '#f59e0b', pts: 8 },
+    };
+    Object.entries({ merino: 'common', cloud: 'uncommon', shadow: 'uncommon', ram: 'rare', golden: 'epic', rainbow: 'legendary' }).forEach(([k, r]) => SHEEP_BREEDS[k].rarity = r);
+    const NAME_A = ['Sir', 'Lady', 'Captain', 'Dr.', 'Baron', 'Professor', 'Princess', 'Mr.', 'Duchess', 'Little'];
+    const NAME_B = ['Fluffington', 'Woolbert', 'Baaarbara', 'Cottonball', 'Muttonchop', 'Fleecy', 'Nimbus', 'Sheepatrick', 'Wooliam', 'Ewenice', 'Snowdrop', 'Bleatrix', 'Ramsey', 'Puffin'];
+    const randomSheepName = () => NAME_A[Math.floor(Math.random() * NAME_A.length)] + ' ' + NAME_B[Math.floor(Math.random() * NAME_B.length)];
+    // BLUE RIBBON FAIR: win by earning Fame. Rarer sheep, bigger silos, defenses and a full-rarity collection all score.
+    const FAME_TARGET = 40, MAX_ROUNDS = 12;
+    function getScore(p) {
+      const list = p.sheepList || [];
+      let pts = list.reduce((n, b) => n + (RARITY[SHEEP_BREEDS[b]?.rarity]?.pts || 1), 0);
+      pts += p.silos.reduce((n, l) => n + l * 2, 0);
+      if (new Set(list.map(b => SHEEP_BREEDS[b]?.rarity)).size >= 5) pts += 6;
+      pts += (p.fenceHits > 0) + (p.wallHits > 0) + (p.hasGraben ? 1 : 0) + (p.hasTurret ? 1 : 0) + Math.floor(p.wool / 10);
+      return pts;
+    }
     const DEFENSE_COSTS = { fence: 6, wall: 10, graben: 9, turret: 12 };
 
     const WEATHER_EVENTS = [
@@ -462,7 +489,7 @@
        ===================================================================== */
     let state = {
       mode: 'local', // 'local' | 'host' | 'client'
-      gameMode: 'grand_rancher',
+      gameMode: 'blue_ribbon',
       round: 1,
       currentPlayerIndex: 0,
       players: [],
@@ -980,37 +1007,39 @@
           p.silos.forEach((lvl, i) => {
             const h = pm.siloHolders[i];
             while (h.children.length) h.remove(h.children[0]);
-            h.add(createSiloMesh(lvl, p.color.num));
+            const sm = createSiloMesh(lvl, p.color.num); h.add(sm); if (!pm.prevSilos || pm.prevSilos[i] !== lvl) popIn(sm);
           });
-          pm.lastSilosKey = sKey;
+          pm.prevSilos = [...p.silos]; pm.lastSilosKey = sKey;
         }
         if (pm.lastFence !== p.fenceHits) {
           while (pm.fenceHolder.children.length) pm.fenceHolder.remove(pm.fenceHolder.children[0]);
-          if (p.fenceHits > 0) pm.fenceHolder.add(createFencePerimeter());
+          if (p.fenceHits > 0) { const m = createFencePerimeter(); pm.fenceHolder.add(m); popIn(m); }
           pm.lastFence = p.fenceHits;
         }
         if (pm.lastWall !== p.wallHits) {
           while (pm.wallHolder.children.length) pm.wallHolder.remove(pm.wallHolder.children[0]);
-          if (p.wallHits > 0) pm.wallHolder.add(createStoneWall(p.wallHits));
+          if (p.wallHits > 0) { const m = createStoneWall(p.wallHits); pm.wallHolder.add(m); popIn(m); }
           pm.lastWall = p.wallHits;
         }
         const gKey = `${p.hasGraben}-${isFrozen}`;
         if (pm.lastGraben !== gKey) {
           while (pm.grabenHolder.children.length) pm.grabenHolder.remove(pm.grabenHolder.children[0]);
-          if (p.hasGraben) pm.grabenHolder.add(createGrabenMoat(isFrozen));
+          if (p.hasGraben) { const m = createGrabenMoat(isFrozen); pm.grabenHolder.add(m); popIn(m); }
           pm.lastGraben = gKey;
         }
         const tKey = `${p.hasTurret}-${p.turretCooldown > 0}`;
         if (pm.lastTurret !== tKey) {
           while (pm.turretHolder.children.length) pm.turretHolder.remove(pm.turretHolder.children[0]);
-          if (p.hasTurret) pm.turretHolder.add(createWoolTurret(p.turretCooldown > 0));
+          if (p.hasTurret) { const m = createWoolTurret(p.turretCooldown > 0); pm.turretHolder.add(m); popIn(m); }
           pm.lastTurret = tKey;
         }
         const sheepList = p.sheepList || [];
         const shKey = sheepList.slice(0, 12).join(',');
         if (pm.lastSheepKey !== shKey) {
           while (pm.sheepHolder.children.length) pm.sheepHolder.remove(pm.sheepHolder.children[0]);
-          sheepList.slice(0, 12).forEach(breed => pm.sheepHolder.add(createCuteSheep(breed)));
+          const oldN = pm.sheepCount || 0;
+          sheepList.slice(0, 12).forEach((breed, i) => { const sh = createCuteSheep(breed); pm.sheepHolder.add(sh); if (i >= oldN) popIn(sh); });
+          pm.sheepCount = Math.min(12, sheepList.length);
           pm.lastSheepKey = shKey;
         }
       });
@@ -1057,6 +1086,7 @@
       projectiles.push({
         mesh, from: new THREE.Vector3(from.x, 2.2, from.z), to: new THREE.Vector3(to.x, 1.5, to.z),
         t: 0, duration: 0.9, arcHeight: 4 + Math.random() * 2,
+        onDone: () => { spawnWoolBurst(toPlayerId, 6, type === 'sheep' ? 0xfffcf2 : 0xffd166); playSound('wool'); },
       });
     }
 
@@ -1089,6 +1119,49 @@
       floatingParticles.push({ mesh: flashSphere, vy: 0, life: 0.4, tx: bp.x, tz: bp.z, expand: true });
     }
 
+    const pops = [];
+    function popIn(obj) { obj.scale.setScalar(0.01); pops.push({ obj, t: 0 }); }
+    function spawnArc(from, to, mesh, dur, arc, onDone) {
+      mesh.position.copy(from); scene.add(mesh);
+      projectiles.push({ mesh, from, to, t: 0, duration: dur, arcHeight: arc, onDone });
+    }
+    function shieldFlash(pid, color = 0x93c5fd) {
+      const pm = plotMeshes[pid]; if (!pm) return;
+      const m = new THREE.Mesh(new THREE.SphereGeometry(3.2, 24, 16), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, side: THREE.DoubleSide }));
+      m.position.set(pm.group.position.x, 1, pm.group.position.z); scene.add(m);
+      floatingParticles.push({ mesh: m, vy: 0, life: 0.6, tx: m.position.x, tz: m.position.z, expand: true });
+    }
+    // Harvest: every sheep hops, then its wool arcs into the silos which bounce
+    function harvestFx(pid) {
+      const pm = plotMeshes[pid]; if (!pm) return;
+      const base = pm.group.position, silo = new THREE.Vector3(base.x + 2.4, 2, base.z - 1.3);
+      pm.sheepHolder.children.forEach((sh, i) => setTimeout(() => {
+        sh.userData.hop = 1;
+        const w = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), new THREE.MeshStandardMaterial({ color: 0xfffcf2, emissive: 0xffd166, emissiveIntensity: 0.5 }));
+        spawnArc(new THREE.Vector3(base.x + sh.position.x, 1.9, base.z + sh.position.z), silo, w, 0.7, 2.2, () => {
+          playSound('card'); pm.siloHolders.forEach(h => { h.scale.y = 1.15; setTimeout(() => { h.scale.y = 1; }, 120); });
+        });
+      }, i * 110));
+    }
+    function showReveal(ev) {
+      const b = SHEEP_BREEDS[ev.breed], r = RARITY[b.rarity], el = document.getElementById('revealOverlay');
+      el.innerHTML = `<div class="reveal-card" style="--rc:${r.color}"><div class="reveal-face">
+        <div class="text-[11px] font-extrabold uppercase tracking-widest" style="color:${r.color}">${r.name}</div>
+        <div class="text-7xl my-2">${b.icon}</div><div class="font-display font-bold text-xl text-[#4a2e1b]">${ev.name}</div>
+        <div class="text-sm font-bold text-[#6b4423]">${b.name}</div><div class="text-xs font-semibold mt-2 text-[#6b4423]">${b.desc}</div>
+        <div class="text-xs font-extrabold mt-2" style="color:${r.color}">+${r.pts} Fame</div></div></div>`;
+      el.classList.remove('hidden');
+      if (['epic', 'legendary'].includes(b.rarity)) { launchConfetti(); screenShake(0.3, 300); }
+      clearTimeout(showReveal.t); showReveal.t = setTimeout(() => el.classList.add('hidden'), 3000);
+    }
+    document.getElementById('revealOverlay').addEventListener('click', e => e.currentTarget.classList.add('hidden'));
+    function showCardCast(c) {
+      const el = document.getElementById('cardCast');
+      el.innerHTML = `<div class="cast-card"><div class="text-5xl">${c.icon}</div><div class="font-display font-bold">${c.name}</div>
+        <div class="text-[10px] font-bold">${c.desc}</div><div class="text-[10px] font-extrabold mt-1" style="color:${c.color}">● ${c.by}</div></div>`;
+      el.classList.remove('hidden'); el.firstChild.style.animation = 'none'; void el.offsetWidth; el.firstChild.style.animation = '';
+      clearTimeout(showCardCast.t); showCardCast.t = setTimeout(() => el.classList.add('hidden'), 1700);
+    }
     function pulsePlot(playerId, colorHex = 0xffd166) {
       const pm = plotMeshes[playerId];
       if (!pm) return;
@@ -1196,6 +1269,7 @@
           sheep.position.x = u.baseX + Math.sin(t*0.5*u.speed + u.phase)*0.3;
           sheep.position.z = u.baseZ + Math.cos(t*0.4*u.speed + u.phase)*0.25;
           sheep.position.y = 0.86 + Math.abs(Math.sin(t*2.8*u.speed + u.phase))*0.16;
+          u.hop = (u.hop || 0) * 0.9; sheep.position.y += u.hop * 0.6;
         });
       });
 
@@ -1231,6 +1305,7 @@
         const p = projectiles[i];
         p.t += dt / p.duration;
         if (p.t >= 1) {
+          if (p.onDone) p.onDone();
           scene.remove(p.mesh);
           projectiles.splice(i, 1);
           continue;
@@ -1241,6 +1316,11 @@
         p.mesh.position.y = p.from.y + (p.to.y - p.from.y) * e + Math.sin(e * Math.PI) * p.arcHeight;
         p.mesh.rotation.y += dt * 8;
         p.mesh.rotation.x += dt * 4;
+      }
+      for (let i = pops.length - 1; i >= 0; i--) {
+        const q = pops[i]; q.t += dt / 0.55; const x = Math.min(1, q.t), c1 = 1.70158;
+        q.obj.scale.setScalar(Math.max(0.01, 1 + (c1 + 1) * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2)));
+        if (x >= 1) { q.obj.scale.setScalar(1); pops.splice(i, 1); }
       }
       renderer.render(scene, camera);
     }
@@ -1449,6 +1529,10 @@
     });
 
     function triggerVisualEvent(ev) {
+      if (ev.card) showCardCast(ev.card);
+      if (ev.kind === 'draw') { playSound('wool'); showReveal(ev); cinematicFocus(ev.playerId, 1500); pulsePlot(ev.playerId, parseInt(RARITY[SHEEP_BREEDS[ev.breed].rarity].color.slice(1), 16)); return; }
+      if (ev.kind === 'harvest' && !ev.label) { harvestFx(ev.playerId); cinematicFocus(ev.playerId, 1200); return; }
+      if (ev.kind === 'steal' && /BLOCK|WALL|FENCE/.test(ev.label || '')) shieldFlash(ev.playerId);
       if (ev.kind === 'harvest') { playSound('wool'); spawnWoolBurst(ev.playerId, 6); if (ev.label) spawn3DFloatingText(ev.playerId, ev.label, '#fde047'); cinematicFocus(ev.playerId, 1200); pulsePlot(ev.playerId, 0xffd166); }
       else if (ev.kind === 'steal') {
         playSound('shovel'); spawnWoolBurst(ev.playerId, 6, 0xffd166);
@@ -1490,14 +1574,18 @@
       let ev = null;
 
       if (action === 'BUY_SHEEP') {
-        const breed = payload.breed === 'random' ? rollRandomBreed() : (payload.breed || 'merino');
-        const cost = getSheepCost(payload.breed === 'random' ? 'merino' : breed);
+        const cost = getSheepCost('merino');
         if (p.wool < cost) return;
         p.wool -= cost;
+        let breed = rollRandomBreed();
+        p.pity = (p.pity || 0) + 1;
+        if (p.pity >= 5 && ['common', 'uncommon'].includes(SHEEP_BREEDS[breed].rarity)) breed = Math.random() < 0.2 ? 'golden' : 'ram';
+        if (['rare', 'epic', 'legendary'].includes(SHEEP_BREEDS[breed].rarity)) p.pity = 0;
+        const sheepName = randomSheepName();
         p.sheepList.push(breed);
         p.sheep = p.sheepList.length;
-        addLog(`${p.name} adopted a ${SHEEP_BREEDS[breed].name}!`);
-        ev = { kind: 'harvest', playerId: p.id, label: `+1 ${SHEEP_BREEDS[breed].icon}` };
+        addLog(`${p.name} drew ${sheepName} — ${RARITY[SHEEP_BREEDS[breed].rarity].name} ${SHEEP_BREEDS[breed].name}!`);
+        ev = { kind: 'draw', playerId: p.id, breed, name: sheepName };
       } else if (action === 'BUILD_BARN') {
         const slot = p.silos.indexOf(0);
         const cost = p.blueprintDiscount ? Math.ceil(SILO_BUILD_COST / 2) : SILO_BUILD_COST;
@@ -1540,6 +1628,7 @@
         if (!card) return;
         p.hand.splice(payload.cardIndex, 1);
         ev = executeCardEffect(p, card, payload.targetId);
+        if (ev) ev.card = { icon: card.icon, name: card.name, desc: card.desc, by: p.name, color: p.color.hex };
       } else if (action === 'END_TURN') {
         advanceTurn();
         return;
@@ -1706,7 +1795,7 @@
       if (p.doubleWoolTurns > 0) p.doubleWoolTurns--;
       if (added < produced) addLog(`${p.name} +${added} wool (${produced - added} overflow!).`);
       else addLog(`${p.name} harvested +${added} wool.`);
-      spawnWoolBurst(p.id, Math.min(10, Math.max(3, Math.ceil(added / 2))));
+      harvestFx(p.id);
       spawn3DFloatingText(p.id, `+${added} 🧶`, '#fde047');
       playSound('wool');
       renderHUD();
@@ -1764,7 +1853,7 @@
         if (state.currentPlayerIndex === 0) {
           state.round += 1;
           if (state.round % 3 === 0) triggerWeatherEvent();
-          if (state.gameMode === 'grand_rancher' && state.round > 15) { endGame(); return; }
+          if (state.gameMode === 'blue_ribbon' && state.round > MAX_ROUNDS) { endGame(); return; }
         }
         loops++;
       } while (state.players[state.currentPlayerIndex].eliminated && loops <= state.players.length);
@@ -1818,11 +1907,7 @@
       });
       const alive = state.players.filter(p => !p.eliminated);
       if (alive.length <= 1) { endGame(); return; }
-      if (state.gameMode === 'grand_rancher') {
-        if (alive.some(p => p.wool >= 100 || p.silos.every(l => l >= 3))) endGame();
-      } else if (state.gameMode === 'wool_tycoon') {
-        if (alive.some(p => p.wool >= 150)) endGame();
-      }
+      if (state.gameMode === 'blue_ribbon' && alive.some(p => getScore(p) >= FAME_TARGET)) endGame();
     }
 
     function endGame() {
@@ -1836,12 +1921,12 @@
     function showVictoryModal() {
       playSound('win');
       launchConfetti();
-      const ranked = [...state.players].sort((a, b) => (a.eliminated - b.eliminated) || (b.wool - a.wool) || (b.sheep - a.sheep));
+      const ranked = [...state.players].sort((a, b) => (a.eliminated - b.eliminated) || (getScore(b) - getScore(a)) || (b.wool - a.wool));
       document.getElementById('winnerAnnouncement').textContent = `${ranked[0].name} wins!`;
       document.getElementById('finalRankings').innerHTML = ranked.map((pl, i) => `
         <div class="flex items-center justify-between p-2.5 rounded-2xl border-2" style="border-color:${pl.color.hex}; background:${pl.color.light}">
           <span class="font-display font-bold text-[#2b1e14]">#${i+1} ${pl.name} ${pl.eliminated ? '(OUT)' : ''}</span>
-          <span class="text-xs font-extrabold text-[#4a2e1b]">🧶 ${pl.wool} · 🐑 ${pl.sheep} · Silos: ${pl.silos.filter(l=>l>0).length}/4</span>
+          <span class="text-xs font-extrabold text-[#4a2e1b]">⭐ ${getScore(pl)} · 🧶 ${pl.wool} · 🐑 ${pl.sheep} · Silos: ${pl.silos.filter(l=>l>0).length}/4</span>
         </div>`).join('');
       document.getElementById('victoryModal').classList.remove('hidden');
     }
@@ -1852,6 +1937,8 @@
     function renderHUD() {
       const p = state.players[state.currentPlayerIndex];
       if (!p) return;
+      document.getElementById('roundBadge').textContent = state.gameMode === 'blue_ribbon' ? `Round ${state.round}/${MAX_ROUNDS}` : `Round ${state.round}`;
+      document.getElementById('weatherBadge').textContent = `${state.weather.icon} ${state.weather.name}`;
       const isMyTurn = state.mode === 'local' || state.currentPlayerIndex === myPlayerId;
       document.getElementById('buySheepBtn').disabled = !isMyTurn || p.wool < getSheepCost('merino');
       document.getElementById('manageBarnsBtn').disabled = !isMyTurn;
@@ -1880,7 +1967,7 @@
               <div class="h-full" style="width:${pct}%; background:${pct>=90?'#e04f26':'#f59e0b'}"></div>
             </div>
             <div class="flex justify-between text-[10px] font-extrabold text-[#4a2e1b]">
-              <span>🧶 ${pl.wool}/${plCap}</span>
+              <span>🧶 ${pl.wool}/${plCap} · ⭐${getScore(pl)}/${FAME_TARGET}</span>
               <span>🐑${counts.merino} ✨${counts.golden} ☁️${counts.cloud} 🐏${counts.ram} 🌈${counts.rainbow} 🖤${counts.shadow}</span>
             </div>
             <div class="flex gap-1 mt-0.5 text-[10px] font-bold text-[#6b4423]">
@@ -1931,21 +2018,18 @@
 
     function renderSheepModal() {
       const p = state.players[state.currentPlayerIndex];
-      const box = document.getElementById('sheepBreedGrid');
-      const randCost = getSheepCost('merino');
-      box.innerHTML = `<button data-breed="random" class="btn-wood w-full p-2.5 rounded-2xl flex justify-between items-center font-bold text-xs" ${p.wool<randCost?'disabled':''}>
-        <span>🎲 Weighted Random Sheep</span><span>${randCost} 🧶</span></button>` +
-        Object.values(SHEEP_BREEDS).map(b => {
-          const c = getSheepCost(b.id);
-          return `<button data-breed="${b.id}" class="w-full p-2.5 rounded-2xl border-2 border-[#a4713e] bg-white/85 hover:bg-amber-50 flex justify-between items-center font-bold text-xs transition" ${p.wool<c?'disabled':''}>
-            <div class="text-left"><div>${b.icon} ${b.name}</div><div class="text-[10px] text-[#6b4423]">${b.desc}</div></div>
-            <span class="px-2 py-0.5 rounded-full bg-amber-200 text-amber-950">${c} 🧶</span>
-          </button>`;
-        }).join('');
-      box.querySelectorAll('button').forEach(btn => btn.addEventListener('click', () => {
+      const c = getSheepCost('merino');
+      const odds = { merino: 45, cloud: 15, shadow: 12, ram: 12, golden: 11, rainbow: 5 };
+      document.getElementById('sheepBreedGrid').innerHTML = `
+        <button data-breed="random" class="btn-wood w-full p-3 rounded-2xl font-display font-bold text-lg" ${p.wool < c ? 'disabled' : ''}>🎲 Draw a Sheep — ${c} 🧶</button>
+        <div class="text-[11px] font-bold text-[#6b4423] text-center">Guaranteed Rare+ every 5th draw · pity ${Math.min(p.pity || 0, 5)}/5</div>
+        ${Object.values(SHEEP_BREEDS).map(b => `<div class="flex justify-between items-center px-2.5 py-1.5 rounded-xl bg-white/85 border-2 text-xs font-bold" style="border-color:${RARITY[b.rarity].color}">
+          <span>${b.icon} ${b.name}</span><span class="text-[10px] text-[#6b4423]">${b.desc}</span>
+          <span class="px-2 py-0.5 rounded-full text-white text-[10px]" style="background:${RARITY[b.rarity].color}">${RARITY[b.rarity].name} ${odds[b.id]}%</span></div>`).join('')}`;
+      document.querySelector('#sheepBreedGrid [data-breed]').addEventListener('click', () => {
         document.getElementById('sheepModal').classList.add('hidden');
-        dispatchIntent('BUY_SHEEP', { breed: btn.dataset.breed });
-      }));
+        dispatchIntent('BUY_SHEEP', { breed: 'random' });
+      });
     }
 
     function renderBarnModal() {
@@ -2051,7 +2135,7 @@
       (function draw() {
         ctx.clearRect(0, 0, c.width, c.height);
         pieces.forEach(p => { p.x += p.vx; p.y += p.vy; p.rot += 4; ctx.save(); ctx.translate(p.x,p.y); ctx.rotate(p.rot*Math.PI/180); ctx.fillStyle = p.color; ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h); ctx.restore(); });
-        if (++frames < 260 && state.gameOver) requestAnimationFrame(draw); else c.classList.add('hidden');
+        if (++frames < 200) requestAnimationFrame(draw); else c.classList.add('hidden');
       })();
     }
 
