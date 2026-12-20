@@ -91,6 +91,29 @@
     .slim-scroll::-webkit-scrollbar-thumb { background: rgba(112,66,20,0.4); border-radius: 6px; }
     .hud-layer { pointer-events: none; }
     .hud-interactive { pointer-events: auto; }
+
+    @keyframes turnBannerIn {
+      0% { opacity: 0; transform: translate(-50%, -100px) scale(0.7); }
+      15% { opacity: 1; transform: translate(-50%, 0) scale(1.05); }
+      25% { transform: translate(-50%, 0) scale(1); }
+      80% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -30px) scale(0.95); }
+    }
+    .turn-banner-anim { animation: turnBannerIn 2.2s ease forwards; }
+
+    @keyframes scorecardPulse {
+      0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
+      50% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+    }
+    .scorecard-pulse { animation: scorecardPulse 0.8s ease 2; }
+
+    @keyframes woolPop {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.25); }
+      100% { transform: scale(1); }
+    }
+    .wool-pop { animation: woolPop 0.4s ease; }
   </style>
 </head>
 <body>
@@ -126,6 +149,7 @@
   <canvas id="confettiCanvas" class="hidden"></canvas>
   <div id="floatingLabels" class="fixed inset-0 z-30 pointer-events-none overflow-hidden"></div>
   <div id="toastContainer" class="fixed top-20 left-1/2 z-50 pointer-events-none flex flex-col items-center gap-2"></div>
+  <div id="turnBanner" class="hidden fixed top-1/3 left-1/2 z-50 pointer-events-none turn-banner-anim"></div>
 
   <!-- ================= SETUP / P2P LOBBY OVERLAY ================= -->
   <div id="setupScreen" class="fixed inset-0 z-40 flex items-center justify-center p-3 sm:p-4 bg-[#221208]/40 backdrop-blur-[2px] overflow-y-auto">
@@ -543,6 +567,21 @@
       el.textContent = text;
       box.appendChild(el);
       setTimeout(() => el.remove(), 2850);
+    }
+
+    function showTurnBanner(player) {
+      const banner = document.getElementById('turnBanner');
+      banner.innerHTML = `
+        <div class="glass-dark rounded-3xl px-8 py-4 flex items-center gap-3 border-2" style="border-color:${player.color.hex}">
+          <span class="w-5 h-5 rounded-full" style="background:${player.color.hex}"></span>
+          <span class="font-display font-bold text-2xl text-amber-100">${player.name}'s Turn</span>
+          ${player.isBot ? '<span class="text-xl">🤖</span>' : ''}
+        </div>`;
+      banner.classList.remove('hidden');
+      banner.classList.remove('turn-banner-anim');
+      void banner.offsetWidth;
+      banner.classList.add('turn-banner-anim');
+      setTimeout(() => banner.classList.add('hidden'), 2200);
     }
 
     function setConnBadge(text, cls) {
@@ -1496,6 +1535,7 @@
       } while (state.players[state.currentPlayerIndex].eliminated && loops <= state.players.length);
 
       const next = state.players[state.currentPlayerIndex];
+      showTurnBanner(next);
       focusCameraOnActive();
       if (state.mode === 'local' && !next.isBot) {
         const ov = document.getElementById('passOverlay');
@@ -1586,6 +1626,7 @@
       document.getElementById('buildTurretBtn').disabled = !isMyTurn || p.wool < DEFENSE_COSTS.turret || p.hasTurret;
       document.getElementById('endTurnBtn').disabled = !isMyTurn;
 
+      document.getElementById('activeWoolBadge').textContent = `${p.wool} / ${getPlayerCap(p)} 🧶`;
       document.getElementById('handCountBadge').textContent = `${p.hand.length}/${MAX_HAND_SIZE} cards`;
 
       document.getElementById('scorecardsPanel').innerHTML = state.players.map((pl, idx) => {
